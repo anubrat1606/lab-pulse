@@ -9,6 +9,7 @@ import Lab123 from './Lab123';
 import Lab4567 from './Lab4567';
 import HPC from './HPC';
 import EndLabForm from './EndLabForm';
+import SubmissionTracker from './SubmissionTracker';
 
 const RemoteVideo = ({ stream, label }) => {
   const videoRef = useRef(null);
@@ -37,7 +38,7 @@ const LabSessionView = ({ session, onBack, onEndSession, user }) => {
   const [liveSession, setLiveSession] = useState(session);
   const [selectedSeat, setSelectedSeat] = useState(null);
   const [showEndForm, setShowEndForm] = useState(false);
-  const [viewMode, setViewMode] = useState('layout'); // 'layout' or 'grid'
+  const [viewMode, setViewMode] = useState('layout'); // 'layout', 'grid', or 'submissions'
   
   // WebRTC States for Single View
   const [remoteStream, setRemoteStream] = useState(null);
@@ -203,6 +204,12 @@ const LabSessionView = ({ session, onBack, onEndSession, user }) => {
     }
   };
 
+  const showSubmissionTracker = () => {
+    closeConnection();
+    closeAllGridConnections();
+    setViewMode('submissions');
+  };
+
   // Monitor grid sharing status
   useEffect(() => {
     if (viewMode === 'grid') {
@@ -283,6 +290,14 @@ const LabSessionView = ({ session, onBack, onEndSession, user }) => {
 
   return (
     <div className="fade-in" style={{ width: '100%', maxWidth: '1200px' }}>
+      {/* Show Submission Tracker if in submissions view mode */}
+      {viewMode === 'submissions' ? (
+        <SubmissionTracker 
+          session={liveSession} 
+          onBack={() => setViewMode('layout')} 
+        />
+      ) : (
+        <>
       {/* Header */}
       <div style={{ 
         display: 'flex', 
@@ -298,7 +313,16 @@ const LabSessionView = ({ session, onBack, onEndSession, user }) => {
             {liveSession?.subject || 'Unknown'} • Session ID: {session?.sessionId?.slice(-6) || 'N/A'}
           </p>
         </div>
-        <div style={{ display: 'flex', gap: '1rem' }}>
+        <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
+          {liveSession?.submissionMode === 'individual' && (
+            <button 
+              className="btn btn-secondary" 
+              onClick={showSubmissionTracker}
+              style={{ minWidth: '150px' }}
+            >
+              View Submissions
+            </button>
+          )}
           <button 
             className="btn btn-secondary" 
             onClick={toggleGridView}
@@ -489,6 +513,8 @@ const LabSessionView = ({ session, onBack, onEndSession, user }) => {
             </div>
           )}
         </div>
+      )}
+      </>
       )}
 
       {/* End Session Form */}

@@ -25,7 +25,7 @@ const StartLabForm = ({ user, onBack, onSessionCreated }) => {
   // Task assignment system state
   const [submissionMode, setSubmissionMode] = useState('single');
   const [tasks, setTasks] = useState([
-    { taskNumber: 1, title: '', description: '' }
+    { taskNumber: 1, title: '', description: '', referenceFile: null }
   ]);
 
   const labs = [
@@ -79,7 +79,8 @@ const StartLabForm = ({ user, onBack, onSessionCreated }) => {
       setTasks([...tasks, { 
         taskNumber: tasks.length + 1, 
         title: '', 
-        description: '' 
+        description: '',
+        referenceFile: null
       }]);
     }
   };
@@ -141,15 +142,24 @@ const StartLabForm = ({ user, onBack, onSessionCreated }) => {
       // Create tasks object for individual mode
       let tasksObject = {};
       if (submissionMode === 'individual') {
-        tasks.forEach(task => {
+        for (const task of tasks) {
           const taskId = `task_${task.taskNumber}`;
+          
+          // Upload reference file for this task if provided
+          let taskReferenceFileUrl = null;
+          if (task.referenceFile) {
+            const path = `sessions/${Date.now()}_task${task.taskNumber}_${task.referenceFile.name}`;
+            taskReferenceFileUrl = await uploadFile(task.referenceFile, path);
+          }
+          
           tasksObject[taskId] = {
             taskId,
             taskNumber: task.taskNumber,
             title: task.title.trim(),
-            description: task.description.trim() || null
+            description: task.description.trim() || null,
+            referenceFileUrl: taskReferenceFileUrl
           };
-        });
+        }
       }
 
       const sessionData = {
@@ -416,7 +426,7 @@ const StartLabForm = ({ user, onBack, onSessionCreated }) => {
                     />
                   </div>
                   
-                  <div>
+                  <div style={{ marginBottom: '0.75rem' }}>
                     <label style={{ 
                       display: 'block', 
                       fontSize: '0.75rem', 
@@ -433,6 +443,37 @@ const StartLabForm = ({ user, onBack, onSessionCreated }) => {
                       placeholder="Additional details about this task..."
                       rows="2"
                       style={{ fontSize: '0.875rem', resize: 'vertical' }}
+                    />
+                  </div>
+                  
+                  <div>
+                    <label style={{ 
+                      display: 'block', 
+                      fontSize: '0.75rem', 
+                      color: 'var(--text-secondary)',
+                      marginBottom: '0.25rem',
+                      fontWeight: '500'
+                    }}>
+                      Reference File (Optional)
+                    </label>
+                    <div 
+                      className="file-upload"
+                      onClick={() => document.getElementById(`taskFile${index}`).click()}
+                      style={{ fontSize: '0.875rem', padding: '0.5rem' }}
+                    >
+                      {task.referenceFile ? (
+                        <span>{task.referenceFile.name}</span>
+                      ) : (
+                        <span style={{ color: 'var(--text-secondary)' }}>
+                          Click to upload reference file for this task
+                        </span>
+                      )}
+                    </div>
+                    <input
+                      type="file"
+                      id={`taskFile${index}`}
+                      style={{ display: 'none' }}
+                      onChange={(e) => updateTask(index, 'referenceFile', e.target.files[0])}
                     />
                   </div>
                 </div>

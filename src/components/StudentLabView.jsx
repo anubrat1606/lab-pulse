@@ -431,6 +431,22 @@ const StudentLabView = ({ session, user, seatNumber, onSwitchSeat, onLeave }) =>
                 {task.description}
               </p>
             )}
+            {task.referenceFileUrl && (
+              <a 
+                href={task.referenceFileUrl} 
+                target="_blank" 
+                rel="noopener noreferrer"
+                style={{ 
+                  display: 'inline-block',
+                  color: 'var(--maroon)', 
+                  fontSize: '0.875rem', 
+                  marginTop: '0.5rem',
+                  textDecoration: 'underline'
+                }}
+              >
+                📎 View Reference File
+              </a>
+            )}
           </div>
           <div style={{
             padding: '0.5rem 1rem',
@@ -507,6 +523,37 @@ const StudentLabView = ({ session, user, seatNumber, onSwitchSeat, onLeave }) =>
     );
   };
 
+  // Render task list for individual mode
+  const renderTaskList = () => {
+    if (!liveSession.tasks || Object.keys(liveSession.tasks).length === 0) {
+      return null;
+    }
+    
+    const taskList = Object.values(liveSession.tasks).sort((a, b) => 
+      a.taskNumber - b.taskNumber
+    );
+    
+    return (
+      <div style={{ marginBottom: '1.5rem' }}>
+        <div className="card">
+          <div className="card-header">Tasks ({taskList.length})</div>
+          <div>
+            {taskList.map(task => (
+              <TaskCard
+                key={task.taskId}
+                task={task}
+                submission={mySeatData.taskSubmissions?.[task.taskId]}
+                onUpload={(file) => handleTaskUpload(task.taskId, file)}
+                onDelete={() => handleTaskDelete(task.taskId)}
+                uploading={uploadingTaskId === task.taskId}
+              />
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div className="fade-in" style={{ width: '100%', maxWidth: '700px' }}>
       {/* Header */}
@@ -535,7 +582,7 @@ const StudentLabView = ({ session, user, seatNumber, onSwitchSeat, onLeave }) =>
       </div>
 
       {/* Reference File */}
-      {liveSession.referenceFileUrl && (
+      {liveSession.referenceFileUrl && liveSession.submissionMode === 'single' && (
         <div className="card" style={{ marginBottom: '1.5rem' }}>
           <div className="card-header">Reference Material</div>
           <a 
@@ -550,7 +597,11 @@ const StudentLabView = ({ session, user, seatNumber, onSwitchSeat, onLeave }) =>
         </div>
       )}
 
-      {/* Upload Section */}
+      {/* Task List for Individual Mode */}
+      {liveSession.submissionMode === 'individual' && renderTaskList()}
+
+      {/* Upload Section - Only for Single Mode */}
+      {liveSession.submissionMode === 'single' && (
       <div className="card" style={{ marginBottom: '1.5rem' }}>
         <div className="card-header">Upload Assignment</div>
         
@@ -577,8 +628,10 @@ const StudentLabView = ({ session, user, seatNumber, onSwitchSeat, onLeave }) =>
         
         {error && <p style={{ color: 'var(--error)' }}>{error}</p>}
       </div>
+      )}
 
-      {/* Submissions List */}
+      {/* Submissions List - Only for Single Mode */}
+      {liveSession.submissionMode === 'single' && (
       <div className="card">
         <div className="card-header">Your Submissions ({mySubmissions.length})</div>
         
@@ -629,6 +682,7 @@ const StudentLabView = ({ session, user, seatNumber, onSwitchSeat, onLeave }) =>
           </div>
         )}
       </div>
+      )}
 
       {/* Switch Seat Modal */}
       {showSwitchModal && (
