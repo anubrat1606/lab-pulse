@@ -26,12 +26,13 @@ const StudentDashboard = ({ user, onJoinSession, onEditProfile }) => {
   const loadSessions = async () => {
     try {
       const activeSessions = await getAllActiveSessions();
-      // Auto-filter by student's year, division and semester
+      // Auto-filter by student's year, division, section and semester
       const filtered = activeSessions.filter(session => {
         const yearMatch = session.year === parseInt(user.year);
         const divisionMatch = session.division === user.division;
+        const sectionMatch = session.section === user.section;
         const semesterMatch = session.semester === parseInt(user.semester);
-        return yearMatch && divisionMatch && semesterMatch;
+        return yearMatch && divisionMatch && sectionMatch && semesterMatch;
       });
       setFilteredSessions(filtered);
     } catch (err) {
@@ -47,7 +48,7 @@ const StudentDashboard = ({ user, onJoinSession, onEditProfile }) => {
           <div style={{ flex: 1 }}>
             <h2 style={{ margin: 0 }}>Welcome, {user.name}</h2>
             <p style={{ color: 'var(--text-secondary)', margin: '0.5rem 0 0' }}>
-              SAP ID: {user.sapId} • {user.course} • Year {user.year} • Sem {user.semester} • Div {user.division}
+              SAP ID: {user.sapId} • {user.course} • Year {user.year} • Sem {user.semester} • Div {user.division} • Sec {user.section}
             </p>
           </div>
           <button 
@@ -67,7 +68,7 @@ const StudentDashboard = ({ user, onJoinSession, onEditProfile }) => {
           <p style={{ color: 'var(--text-secondary)', textAlign: 'center' }}>Loading sessions...</p>
         ) : filteredSessions.length === 0 ? (
           <p style={{ color: 'var(--text-secondary)', textAlign: 'center' }}>
-            No active lab sessions available for your year and division.
+            No active lab sessions available for your year, division, section and semester.
           </p>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>

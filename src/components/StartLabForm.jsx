@@ -7,6 +7,7 @@ const StartLabForm = ({ user, onBack, onSessionCreated }) => {
     labId: '',
     year: '',
     division: '',
+    section: '',
     semester: '',
     subject: '',
     title: '',
@@ -110,7 +111,7 @@ const StartLabForm = ({ user, onBack, onSessionCreated }) => {
 
     try {
       // Validation
-      if (!formData.labId || !formData.year || !formData.division || !formData.semester || !formData.subject || !formData.title) {
+      if (!formData.labId || !formData.year || !formData.division || !formData.section || !formData.semester || !formData.subject || !formData.title) {
         setError('Please fill in all required fields');
         setLoading(false);
         return;
@@ -166,6 +167,7 @@ const StartLabForm = ({ user, onBack, onSessionCreated }) => {
         ...formData,
         year: parseInt(formData.year),
         division: formData.division,
+        section: formData.section,
         semester: parseInt(formData.semester),
         facultyId: user.id,
         facultyName: user.name,
@@ -238,6 +240,21 @@ const StartLabForm = ({ user, onBack, onSessionCreated }) => {
             {curriculum.divisions.map(d => (
               <option key={d.id} value={d.id}>{d.label}</option>
             ))}
+          </select>
+        </div>
+
+        <div className="form-group">
+          <label className="form-label">Section *</label>
+          <select 
+            name="section" 
+            value={formData.section} 
+            onChange={handleChange}
+            className="form-select"
+            required
+          >
+            <option value="">Choose a section...</option>
+            <option value="1">Section 1</option>
+            <option value="2">Section 2</option>
           </select>
         </div>
 

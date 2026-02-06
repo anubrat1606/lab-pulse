@@ -13,6 +13,7 @@ const HomePage = ({ onLogin }) => {
     semester: '',
     course: '',
     division: '',
+    section: '',
     rollNumber: ''
   });
   const [error, setError] = useState('');
@@ -23,7 +24,7 @@ const HomePage = ({ onLogin }) => {
   };
 
   const resetForm = () => {
-    setFormData({ id: '', password: '', confirmPassword: '', name: '', year: '', course: '', division: '', rollNumber: '' });
+    setFormData({ id: '', password: '', confirmPassword: '', name: '', year: '', course: '', division: '', section: '', rollNumber: '' });
     setError('');
   };
 
@@ -87,6 +88,8 @@ const HomePage = ({ onLogin }) => {
     if (!formData.semester) { setError('Semester is required'); setLoading(false); return; }
     if (!formData.id || formData.id.length < 8) { setError('SAP ID must be at least 8 digits'); setLoading(false); return; }
     if (!formData.course) { setError('Course is required'); setLoading(false); return; }
+    if (!formData.division) { setError('Division is required'); setLoading(false); return; }
+    if (!formData.section) { setError('Section is required'); setLoading(false); return; }
     if (!formData.password || formData.password.length < 6) { setError('Password must be at least 6 characters'); setLoading(false); return; }
     if (formData.password !== formData.confirmPassword) { setError('Passwords do not match'); setLoading(false); return; }
 
@@ -104,7 +107,8 @@ const HomePage = ({ onLogin }) => {
         year: parseInt(formData.year),
         semester: parseInt(formData.semester),
         course: formData.course,
-        division: formData.division || null,
+        division: formData.division,
+        section: formData.section,
         rollNumber: formData.rollNumber || null,
         password: formData.password,
         createdAt: Date.now()
@@ -369,18 +373,25 @@ const HomePage = ({ onLogin }) => {
                 />
               </div>
 
-              {formData.year === '1' && (
-                <div className="form-group">
-                  <label className="form-label">Division (Optional)</label>
-                  <select name="division" value={formData.division} onChange={handleChange} className="form-select">
-                    <option value="">Select division</option>
-                    <option value="A">Division A</option>
-                    <option value="B">Division B</option>
-                    <option value="C">Division C</option>
-                    <option value="D">Division D</option>
-                  </select>
-                </div>
-              )}
+              <div className="form-group">
+                <label className="form-label">Division *</label>
+                <select name="division" value={formData.division} onChange={handleChange} className="form-select" required>
+                  <option value="">Select division</option>
+                  <option value="A">Division A</option>
+                  <option value="B">Division B</option>
+                  <option value="C">Division C</option>
+                  <option value="D">Division D</option>
+                </select>
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">Section *</label>
+                <select name="section" value={formData.section} onChange={handleChange} className="form-select" required>
+                  <option value="">Select section</option>
+                  <option value="1">Section 1</option>
+                  <option value="2">Section 2</option>
+                </select>
+              </div>
 
               <div className="form-group">
                 <label className="form-label">Password</label>

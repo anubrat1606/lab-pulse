@@ -275,7 +275,7 @@ body {
 /* Faculty Table */
 .faculty-table {
   position: absolute;
-  bottom: 1.5rem;
+  bottom: -3rem;
   left: 50%;
   transform: translateX(-50%);
   width: 200px;

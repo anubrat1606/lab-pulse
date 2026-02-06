@@ -148,6 +148,19 @@ export const releaseSeat = async (sessionId, seatNumber) => {
     });
 };
 
+export const leaveSeat = async (sessionId, seatNumber) => {
+    // Clear the seat completely when student leaves/logs out
+    await set(ref(db, `sessions/${sessionId}/seats/${seatNumber}`), {
+        status: 'empty',
+        studentId: null,
+        studentName: null,
+        occupiedAt: null,
+        submissions: null,
+        taskSubmissions: null,
+        isSharing: false
+    });
+};
+
 export const switchSeat = async (sessionId, oldSeat, newSeat, studentData) => {
     const oldSeatRef = ref(db, `sessions/${sessionId}/seats/${oldSeat}`);
     const newSeatRef = ref(db, `sessions/${sessionId}/seats/${newSeat}`);

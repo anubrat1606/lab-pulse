@@ -84,14 +84,15 @@ const SubmissionTracker = ({ session, onBack }) => {
                     <tr key={student.studentId} style={{ borderBottom: '1px solid var(--border-color)' }}>
                       <td style={{ 
                         padding: '1rem', 
-                        fontWeight: '500',
+                        fontWeight: '600',
+                        fontSize: '1rem',
                         position: 'sticky',
                         left: 0,
                         background: 'var(--bg)',
                         zIndex: 1
                       }}>
                         {student.studentName}
-                        <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.25rem' }}>
+                        <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '0.25rem' }}>
                           Seat #{student.seatNumber} • {student.studentId}
                         </div>
                       </td>

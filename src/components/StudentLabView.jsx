@@ -11,7 +11,8 @@ import {
   clearSignals,
   updateSeatSharing,
   addTaskSubmission,
-  deleteTaskSubmission
+  deleteTaskSubmission,
+  leaveSeat
 } from '../firebase';
 
 // TaskCard Sub-Component
@@ -396,8 +397,14 @@ const StudentLabView = ({ session, user, seatNumber, onSwitchSeat, onLeave }) =>
   };
 
   const availableSeats = Object.entries(seats)
-    .filter(([num, data]) => num !== seatNumber && (!data.studentId || data.status === 'empty'))
-    .map(([num]) => num);
+    .filter(([num, data]) => {
+      // Exclude current seat
+      if (num === seatNumber) return false;
+      // Include seats that are empty (no studentId or status is 'empty')
+      return !data || !data.studentId || data.status === 'empty';
+    })
+    .map(([num]) => num)
+    .sort((a, b) => parseInt(a) - parseInt(b));
 
   // TaskCard Sub-Component
   const TaskCard = ({ task, submission, onUpload, onDelete, uploading }) => {
@@ -566,7 +573,7 @@ const StudentLabView = ({ session, user, seatNumber, onSwitchSeat, onLeave }) =>
               Seat #{seatNumber} • {mySubmissions.length}/{liveSession.assignmentCount} submitted
             </p>
           </div>
-          <div style={{ display: 'flex', gap: '0.5rem' }}>
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
             <button 
               className={`btn ${isSharing ? 'btn-primary' : 'btn-outline'}`}
               onClick={handleToggleSharing}
@@ -576,6 +583,22 @@ const StudentLabView = ({ session, user, seatNumber, onSwitchSeat, onLeave }) =>
             </button>
             <button className="btn btn-outline" onClick={() => setShowSwitchModal(true)}>
               Switch PC
+            </button>
+            <button 
+              className="btn btn-outline" 
+              onClick={async () => {
+                if (window.confirm('Are you sure you want to leave this session?')) {
+                  try {
+                    await leaveSeat(session.sessionId, seatNumber);
+                    onLeave();
+                  } catch (err) {
+                    setError('Failed to leave session: ' + err.message);
+                  }
+                }
+              }}
+              style={{ color: 'var(--error)' }}
+            >
+              Leave Session
             </button>
           </div>
         </div>

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { db, ref, get, child, set } from './firebase';
+import { db, ref, get, child, set, leaveSeat } from './firebase';
 import HomePage from './components/HomePage';
 import FacultyDashboard from './components/FacultyDashboard';
 import StartLabForm from './components/StartLabForm';
@@ -79,12 +79,47 @@ function App() {
     initFaculty();
   }, []);
 
+  // Cleanup seat on browser close/refresh for students
+  useEffect(() => {
+    const handleBeforeUnload = async (e) => {
+      if (user?.type === 'student' && currentSession && currentSeat) {
+        try {
+          // Use sendBeacon for reliable cleanup on page unload
+          const cleanupData = {
+            sessionId: currentSession.sessionId,
+            seatNumber: currentSeat
+          };
+          
+          // Synchronous cleanup
+          await leaveSeat(currentSession.sessionId, currentSeat);
+        } catch (err) {
+          console.error('Error cleaning up seat on unload:', err);
+        }
+      }
+    };
+
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+    };
+  }, [user, currentSession, currentSeat]);
+
   const handleLogin = (userData) => {
     setUser(userData);
     setView('dashboard');
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    // If student is in a session, clean up their seat
+    if (user?.type === 'student' && currentSession && currentSeat) {
+      try {
+        await leaveSeat(currentSession.sessionId, currentSeat);
+      } catch (err) {
+        console.error('Error leaving seat:', err);
+      }
+    }
+    
     setUser(null);
     setView('dashboard');
     setCurrentSession(null);
