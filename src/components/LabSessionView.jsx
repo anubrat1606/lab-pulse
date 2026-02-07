@@ -11,6 +11,7 @@ import HPC from './HPC';
 import EndLabForm from './EndLabForm';
 import SubmissionTracker from './SubmissionTracker';
 import EditSessionSettings from './EditSessionSettings';
+import AttendanceView from './AttendanceView';
 
 const RemoteVideo = ({ stream, label }) => {
   const videoRef = useRef(null);
@@ -292,8 +293,13 @@ const LabSessionView = ({ session, onBack, onEndSession, user }) => {
 
   return (
     <div className="fade-in" style={{ width: '100%', maxWidth: '1200px' }}>
-      {/* Show Submission Tracker if in submissions view mode */}
-      {viewMode === 'submissions' ? (
+      {/* Show Attendance View if in attendance mode */}
+      {viewMode === 'attendance' ? (
+        <AttendanceView 
+          sessionId={liveSession.sessionId} 
+          onBack={() => setViewMode('layout')} 
+        />
+      ) : viewMode === 'submissions' ? (
         <SubmissionTracker 
           session={liveSession} 
           onBack={() => setViewMode('layout')} 
@@ -319,6 +325,13 @@ const LabSessionView = ({ session, onBack, onEndSession, user }) => {
           </p>
         </div>
         <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
+          <button 
+            className="btn btn-secondary" 
+            onClick={() => setViewMode('attendance')}
+            style={{ minWidth: '150px' }}
+          >
+            View Attendance
+          </button>
           {liveSession?.submissionMode === 'individual' && (
             <button 
               className="btn btn-secondary" 

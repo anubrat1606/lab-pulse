@@ -207,6 +207,12 @@ export const occupySeat = async (sessionId, seatNumber, studentData) => {
             throw new Error('Seat is already occupied by another student');
         }
         
+        // Mark attendance automatically
+        const session = await getSession(sessionId);
+        if (session && session.createdAt) {
+            await markAttendance(sessionId, studentData.sapId, studentData, session.createdAt);
+        }
+        
         return result.snapshot.val();
     } catch (error) {
         throw new Error('Failed to occupy seat: ' + error.message);
@@ -222,6 +228,15 @@ export const releaseSeat = async (sessionId, seatNumber) => {
 };
 
 export const leaveSeat = async (sessionId, seatNumber) => {
+    // Get student ID before clearing seat
+    const seatSnapshot = await get(ref(db, `sessions/${sessionId}/seats/${seatNumber}`));
+    const studentId = seatSnapshot.exists() ? seatSnapshot.val().studentId : null;
+    
+    // Update leave time in attendance
+    if (studentId) {
+        await updateLeaveTime(sessionId, studentId);
+    }
+    
     // Clear the seat completely when student leaves/logs out
     await set(ref(db, `sessions/${sessionId}/seats/${seatNumber}`), {
         status: 'empty',
@@ -539,6 +554,200 @@ export const getSemesterReport = async (facultyId, year, semester) => {
         sessions: sessionList.length,
         students: Object.values(studentMarks)
     };
+};
+
+// ==================== ATTENDANCE FUNCTIONS ====================
+
+export const markAttendance = async (sessionId, studentId, studentData, sessionStartTime) => {
+    const joinTime = Date.now();
+    const gracePeriod = 600000; // 10 minutes in milliseconds
+    const status = (joinTime - sessionStartTime) > gracePeriod ? 'Late' : 'Present';
+    
+    const attendanceRecord = {
+        studentId,
+        sessionId,
+        sapId: studentData.sapId,
+        name: studentData.name,
+        joinTime,
+        leaveTime: null,
+        status
+    };
+    
+    await set(ref(db, `attendance/${sessionId}/${studentId}`), attendanceRecord);
+    return attendanceRecord;
+};
+
+export const updateLeaveTime = async (sessionId, studentId) => {
+    const leaveTime = Date.now();
+    await update(ref(db, `attendance/${sessionId}/${studentId}`), { leaveTime });
+};
+
+export const getAttendanceForSession = async (sessionId) => {
+    const snapshot = await get(child(ref(db), `attendance/${sessionId}`));
+    if (!snapshot.exists()) return [];
+    return Object.values(snapshot.val());
+};
+
+export const getAttendancePercentage = async (studentId) => {
+    const snapshot = await get(child(ref(db), 'attendance'));
+    if (!snapshot.exists()) return 0;
+    
+    const allAttendance = snapshot.val();
+    let totalSessions = 0;
+    let attendedSessions = 0;
+    
+    Object.values(allAttendance).forEach(sessionAttendance => {
+        if (sessionAttendance[studentId]) {
+            totalSessions++;
+            if (sessionAttendance[studentId].status === 'Present' || sessionAttendance[studentId].status === 'Late') {
+                attendedSessions++;
+            }
+        }
+    });
+    
+    return totalSessions > 0 ? Math.round((attendedSessions / totalSessions) * 100) : 0;
+};
+
+export const exportAttendanceCSV = (attendanceRecords) => {
+    if (!attendanceRecords || attendanceRecords.length === 0) return '';
+    
+    const headers = ['SAP ID', 'Name', 'Join Time', 'Leave Time', 'Status'];
+    const rows = attendanceRecords.map(record => [
+        record.sapId,
+        record.name,
+        new Date(record.joinTime).toLocaleString(),
+        record.leaveTime ? new Date(record.leaveTime).toLocaleString() : 'Still in session',
+        record.status
+    ]);
+    
+    const csvContent = [headers, ...rows]
+        .map(row => row.map(cell => `"${cell}"`).join(','))
+        .join('\n');
+    
+    return csvContent;
+};
+
+// ==================== GRADING FUNCTIONS ====================
+
+export const saveGrade = async (sessionId, seatNumber, marks, facultyId, maxMarks = 10) => {
+    const grade = {
+        marks,
+        maxMarks,
+        gradedBy: facultyId,
+        gradedAt: Date.now()
+    };
+    
+    await update(ref(db, `sessions/${sessionId}/seats/${seatNumber}`), { grade });
+};
+
+export const getStudentGrades = async (studentId) => {
+    const sessionsSnapshot = await get(child(ref(db), 'sessions'));
+    if (!sessionsSnapshot.exists()) return [];
+    
+    const sessions = sessionsSnapshot.val();
+    const grades = [];
+    
+    Object.values(sessions).forEach(session => {
+        if (session.seats) {
+            Object.values(session.seats).forEach(seat => {
+                if (seat.studentId === studentId && seat.grade) {
+                    grades.push({
+                        sessionTitle: session.title,
+                        subject: session.subject,
+                        marks: seat.grade.marks,
+                        maxMarks: seat.grade.maxMarks,
+                        gradedAt: seat.grade.gradedAt
+                    });
+                }
+            });
+        }
+    });
+    
+    return grades;
+};
+
+export const calculateStudentAverage = (grades) => {
+    if (!grades || grades.length === 0) return 0;
+    const total = grades.reduce((sum, grade) => sum + (grade.marks / grade.maxMarks) * 100, 0);
+    return Math.round(total / grades.length);
+};
+
+export const exportGradeSheet = (sessionData) => {
+    if (!sessionData || !sessionData.students || sessionData.students.length === 0) return '';
+    
+    const headers = ['SAP ID', 'Name', 'Marks', 'Max Marks', 'Percentage'];
+    const rows = sessionData.students.map(student => [
+        student.sapId,
+        student.studentName,
+        student.grade?.marks || 0,
+        student.grade?.maxMarks || 10,
+        student.grade ? Math.round((student.grade.marks / student.grade.maxMarks) * 100) : 0
+    ]);
+    
+    const csvContent = [
+        ['Grade Sheet'],
+        ['Session', sessionData.title],
+        ['Subject', sessionData.subject],
+        [],
+        headers,
+        ...rows
+    ]
+        .map(row => row.map(cell => `"${cell}"`).join(','))
+        .join('\n');
+    
+    return csvContent;
+};
+
+// ==================== SCHEDULED SESSIONS ====================
+
+export const createScheduledSession = async (sessionData) => {
+    const sessionRef = push(ref(db, 'scheduledSessions'));
+    const sessionId = sessionRef.key;
+    
+    await set(sessionRef, {
+        ...sessionData,
+        id: sessionId,
+        createdAt: Date.now(),
+        status: 'scheduled'
+    });
+    
+    return sessionId;
+};
+
+export const getScheduledSessions = async (filters = {}) => {
+    const snapshot = await get(child(ref(db), 'scheduledSessions'));
+    if (!snapshot.exists()) return [];
+    
+    let sessions = Object.values(snapshot.val());
+    
+    // Apply filters
+    if (filters.facultyId) {
+        sessions = sessions.filter(s => s.facultyId === filters.facultyId);
+    }
+    if (filters.division && filters.section) {
+        sessions = sessions.filter(s => s.division === filters.division && s.section === filters.section);
+    }
+    if (filters.month) {
+        const monthStart = new Date(filters.month);
+        monthStart.setDate(1);
+        const monthEnd = new Date(monthStart);
+        monthEnd.setMonth(monthEnd.getMonth() + 1);
+        
+        sessions = sessions.filter(s => {
+            const sessionDate = new Date(s.date);
+            return sessionDate >= monthStart && sessionDate < monthEnd;
+        });
+    }
+    
+    return sessions;
+};
+
+export const updateScheduledSession = async (sessionId, updates) => {
+    await update(ref(db, `scheduledSessions/${sessionId}`), updates);
+};
+
+export const deleteScheduledSession = async (sessionId) => {
+    await remove(ref(db, `scheduledSessions/${sessionId}`));
 };
 
 export default app;

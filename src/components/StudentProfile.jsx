@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { updateStudent } from '../firebase';
+import { updateStudent, getAttendancePercentage } from '../firebase';
 import { curriculum, getSubjectsForYear } from '../data/curriculum';
 
 const StudentProfile = ({ user, onBack, onUpdate }) => {
@@ -19,6 +19,7 @@ const StudentProfile = ({ user, onBack, onUpdate }) => {
   const [success, setSuccess] = useState('');
   const [availableSemesters, setAvailableSemesters] = useState([]);
   const [showPasswordChange, setShowPasswordChange] = useState(false);
+  const [attendancePercentage, setAttendancePercentage] = useState(null);
 
   useEffect(() => {
     if (formData.year) {
@@ -27,6 +28,18 @@ const StudentProfile = ({ user, onBack, onUpdate }) => {
       setAvailableSemesters([]);
     }
   }, [formData.year]);
+
+  useEffect(() => {
+    const fetchAttendance = async () => {
+      try {
+        const percentage = await getAttendancePercentage(user.sapId);
+        setAttendancePercentage(percentage);
+      } catch (err) {
+        console.error('Error fetching attendance:', err);
+      }
+    };
+    fetchAttendance();
+  }, [user.sapId]);
 
   const canPromote = parseInt(formData.year) < 4;
   const nextYear = parseInt(formData.year) + 1;
@@ -122,6 +135,17 @@ const StudentProfile = ({ user, onBack, onUpdate }) => {
           <p><strong>Name:</strong> {user.name}</p>
           <p><strong>SAP ID:</strong> {user.sapId}</p>
           <p><strong>Course:</strong> {user.course}</p>
+          {attendancePercentage !== null && (
+            <p>
+              <strong>Attendance:</strong>{' '}
+              <span style={{
+                color: attendancePercentage >= 75 ? 'var(--success)' : attendancePercentage >= 60 ? 'var(--warning)' : 'var(--error)',
+                fontWeight: '600'
+              }}>
+                {attendancePercentage}%
+              </span>
+            </p>
+          )}
         </div>
       </div>
 
