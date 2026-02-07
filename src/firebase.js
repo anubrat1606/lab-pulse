@@ -560,7 +560,7 @@ export const getSemesterReport = async (facultyId, year, semester) => {
 
 export const markAttendance = async (sessionId, studentId, studentData, sessionStartTime) => {
     const joinTime = Date.now();
-    const gracePeriod = 600000; // 10 minutes in milliseconds
+    const gracePeriod = 900000; // 15 minutes in milliseconds
     const status = (joinTime - sessionStartTime) > gracePeriod ? 'Late' : 'Present';
     
     const attendanceRecord = {
@@ -748,6 +748,30 @@ export const updateScheduledSession = async (sessionId, updates) => {
 
 export const deleteScheduledSession = async (sessionId) => {
     await remove(ref(db, `scheduledSessions/${sessionId}`));
+};
+
+// ==================== AUTO-END SESSION ====================
+
+export const checkAndAutoEndSession = async (sessionId) => {
+    const session = await getSession(sessionId);
+    if (!session || session.status !== 'active') return false;
+    
+    // Check if session has end time
+    if (!session.endTime) return false;
+    
+    // Parse end time (format: "HH:mm")
+    const [endHour, endMinute] = session.endTime.split(':').map(Number);
+    const now = new Date();
+    const endDateTime = new Date(session.createdAt);
+    endDateTime.setHours(endHour, endMinute, 0, 0);
+    
+    // If current time is past end time, auto-end the session
+    if (now >= endDateTime) {
+        await endSession(sessionId);
+        return true;
+    }
+    
+    return false;
 };
 
 export default app;

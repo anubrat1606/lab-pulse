@@ -1,22 +1,24 @@
 import React, { useState, useEffect } from 'react';
-import { getAttendanceForSession, exportAttendanceCSV } from '../firebase';
+import { getAttendanceForSession, exportAttendanceCSV, subscribeToSession, ref, onValue, db } from '../firebase';
 
 const AttendanceView = ({ sessionId, onBack }) => {
   const [attendance, setAttendance] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const fetchAttendance = async () => {
-      try {
-        const data = await getAttendanceForSession(sessionId);
+    // Subscribe to real-time attendance updates
+    const attendanceRef = ref(db, `attendance/${sessionId}`);
+    const unsubscribe = onValue(attendanceRef, (snapshot) => {
+      if (snapshot.exists()) {
+        const data = Object.values(snapshot.val());
         setAttendance(data);
-      } catch (err) {
-        console.error('Error fetching attendance:', err);
+      } else {
+        setAttendance([]);
       }
       setLoading(false);
-    };
+    });
 
-    fetchAttendance();
+    return () => unsubscribe();
   }, [sessionId]);
 
   const handleExport = () => {

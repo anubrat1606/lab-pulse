@@ -3,7 +3,8 @@ import {
   subscribeToSession, 
   sendSignal, 
   subscribeToSignals, 
-  clearSignals 
+  clearSignals,
+  checkAndAutoEndSession
 } from '../firebase';
 import Lab123 from './Lab123';
 import Lab4567 from './Lab4567';
@@ -71,6 +72,15 @@ const LabSessionView = ({ session, onBack, onEndSession, user }) => {
       if (data) setLiveSession(data);
     });
 
+    // Check for auto-end every minute
+    const autoEndInterval = setInterval(async () => {
+      const ended = await checkAndAutoEndSession(session.sessionId);
+      if (ended) {
+        alert('Session has ended automatically (reached end time)');
+        onBack();
+      }
+    }, 60000); // Check every minute
+
     // Signaling Listener
     const unsubSignals = subscribeToSignals(session.sessionId, user.id, async (signals) => {
       const now = Date.now();
@@ -106,6 +116,7 @@ const LabSessionView = ({ session, onBack, onEndSession, user }) => {
     return () => {
       unsubscribe();
       unsubSignals();
+      clearInterval(autoEndInterval);
       closeConnection();
       closeAllGridConnections();
     };
