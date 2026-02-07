@@ -59,25 +59,47 @@ export const updateStudent = async (sapId, data) => {
 
 export const getStudentsBySection = async (year, semester, division, section) => {
     const snapshot = await get(child(ref(db), 'students'));
-    if (!snapshot.exists()) return [];
+    if (!snapshot.exists()) {
+        console.log('No students node in database');
+        return [];
+    }
     
     const students = snapshot.val();
-    console.log('All students in DB:', students);
-    console.log('Filtering for:', { year, semester, division, section });
+    console.log('=== STUDENT QUERY DEBUG ===');
+    console.log('Total students in DB:', Object.keys(students).length);
+    console.log('Sample student:', Object.values(students)[0]);
+    console.log('Looking for:', { 
+        year: `${year} (${typeof year})`, 
+        semester: `${semester} (${typeof semester})`, 
+        division: `${division} (${typeof division})`, 
+        section: `${section} (${typeof section})` 
+    });
     
     const filtered = Object.values(students).filter(student => {
+        console.log(`Checking student ${student.sapId}:`, {
+            studentYear: `${student.year} (${typeof student.year})`,
+            studentSemester: `${student.semester} (${typeof student.semester})`,
+            studentDivision: `${student.division} (${typeof student.division})`,
+            studentSection: `${student.section} (${typeof student.section})`,
+            yearMatch: student.year === year,
+            semesterMatch: student.semester === semester,
+            divisionMatch: student.division === division,
+            sectionMatch: String(student.section) === String(section)
+        });
+        
         const match = student.year === year &&
             student.semester === semester &&
             student.division === division &&
-            String(student.section) === String(section); // Convert both to string for comparison
+            String(student.section) === String(section);
         
         if (match) {
-            console.log('Matched student:', student);
+            console.log('✓ MATCHED:', student.name);
         }
         return match;
     });
     
-    console.log('Filtered students:', filtered);
+    console.log('Filtered result:', filtered.length, 'students');
+    console.log('=== END DEBUG ===');
     return filtered;
 };
 

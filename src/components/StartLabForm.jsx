@@ -47,12 +47,19 @@ const StartLabForm = ({ user, onBack, onSessionCreated }) => {
     const fetchActiveSessions = async () => {
       try {
         const sessions = await getAllActiveSessions();
-        setActiveLabIds(sessions.map(s => s.labId));
+        console.log('Active sessions:', sessions);
+        const labIds = sessions.map(s => s.labId);
+        console.log('Occupied lab IDs:', labIds);
+        setActiveLabIds(labIds);
       } catch (err) {
         console.error('Error fetching active sessions:', err);
       }
     };
     fetchActiveSessions();
+    
+    // Refresh every 10 seconds to keep lab status updated
+    const interval = setInterval(fetchActiveSessions, 10000);
+    return () => clearInterval(interval);
   }, []);
 
   const handleChange = (e) => {
