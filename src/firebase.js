@@ -667,7 +667,7 @@ export const markAttendance = async (sessionId, studentId, studentData, sessionS
         sapId: studentData.sapId,
         name: studentData.name,
         joinTime,
-        leaveTime: null,
+        leaveTime: null, // Reset leave time when rejoining
         status
     };
     
@@ -676,7 +676,8 @@ export const markAttendance = async (sessionId, studentId, studentData, sessionS
     // Also update the assignedStudents object in the session
     await update(ref(db, `sessions/${sessionId}/assignedStudents/${studentId}`), {
         attendanceStatus: status,
-        joinTime
+        joinTime,
+        leaveTime: null // Reset leave time when rejoining
     });
     
     return attendanceRecord;

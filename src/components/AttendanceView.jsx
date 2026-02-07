@@ -60,17 +60,46 @@ const AttendanceView = ({ sessionId, onBack }) => {
   };
 
   const handleExport = () => {
-    // Create CSV with all assigned students
-    const headers = ['SAP ID', 'Name', 'Join Time', 'Leave Time', 'Status'];
-    const rows = assignedStudents.map(student => [
-      student.sapId,
-      student.name,
-      student.joinTime ? new Date(student.joinTime).toLocaleString() : 'N/A',
-      student.leaveTime ? new Date(student.leaveTime).toLocaleString() : (student.joinTime ? 'In session' : 'N/A'),
-      student.attendanceStatus
-    ]);
+    // Create CSV with all assigned students and proper headers
+    const csvRows = [];
     
-    const csvContent = [headers, ...rows]
+    // Add header information
+    csvRows.push(['Attendance Report']);
+    csvRows.push(['Session', sessionData?.title || 'Lab Session']);
+    csvRows.push(['Subject', sessionData?.subject || 'N/A']);
+    csvRows.push(['Faculty', sessionData?.facultyName || 'N/A']);
+    csvRows.push(['Lab', sessionData?.labId?.toUpperCase() || 'N/A']);
+    csvRows.push(['Year', sessionData?.year || 'N/A']);
+    csvRows.push(['Semester', sessionData?.semester || 'N/A']);
+    csvRows.push(['Division', sessionData?.division || 'N/A']);
+    csvRows.push(['Section', sessionData?.section || 'N/A']);
+    csvRows.push(['Date', sessionData?.createdAt ? new Date(sessionData.createdAt).toLocaleDateString() : 'N/A']);
+    csvRows.push(['Time', sessionData?.startTime && sessionData?.endTime ? `${sessionData.startTime} - ${sessionData.endTime}` : 'N/A']);
+    csvRows.push([]); // Empty row
+    
+    // Add table headers
+    csvRows.push(['SAP ID', 'Name', 'Join Time', 'Leave Time', 'Status']);
+    
+    // Add student data
+    assignedStudents.forEach(student => {
+      csvRows.push([
+        student.sapId,
+        student.name,
+        student.joinTime ? new Date(student.joinTime).toLocaleString() : 'N/A',
+        student.leaveTime ? new Date(student.leaveTime).toLocaleString() : (student.joinTime ? 'In session' : 'N/A'),
+        student.attendanceStatus
+      ]);
+    });
+    
+    // Add summary
+    csvRows.push([]); // Empty row
+    csvRows.push(['Summary']);
+    csvRows.push(['Total Assigned', assignedStudents.length]);
+    csvRows.push(['Present (On Time)', presentCount]);
+    csvRows.push(['Late', lateCount]);
+    csvRows.push(['Absent', absentCount]);
+    
+    const csvContent = csvRows
       .map(row => row.map(cell => `"${cell}"`).join(','))
       .join('\n');
     
@@ -78,7 +107,7 @@ const AttendanceView = ({ sessionId, onBack }) => {
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `attendance_${sessionId}_${Date.now()}.csv`;
+    a.download = `attendance_${sessionData?.title?.replace(/\s+/g, '_')}_${Date.now()}.csv`;
     a.click();
     window.URL.revokeObjectURL(url);
   };
