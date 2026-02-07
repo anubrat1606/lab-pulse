@@ -489,7 +489,7 @@ const LabSessionView = ({ session, onBack, onEndSession, user }) => {
             </span>
           </p>
           
-          <div style={{ marginTop: '1rem' }}>
+          <div style={{ marginTop: '1rem', display: 'flex', gap: '0.5rem', flexDirection: 'column' }}>
             {selectedSeat.isSharing ? (
               <button 
                 className="btn btn-primary" 
@@ -500,10 +500,28 @@ const LabSessionView = ({ session, onBack, onEndSession, user }) => {
                 {isConnecting ? 'Connecting...' : 'View Live Screen'}
               </button>
             ) : (
-              <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', textAlign: 'center' }}>
+              <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', textAlign: 'center', margin: '0.5rem 0' }}>
                 Student is not sharing screen
               </p>
             )}
+            
+            <button 
+              className="btn btn-outline" 
+              style={{ width: '100%', borderColor: 'var(--error)', color: 'var(--error)' }}
+              onClick={async () => {
+                if (window.confirm(`Force release seat #${selectedSeat.number}? This will remove ${selectedSeat.studentName} from the seat.`)) {
+                  try {
+                    const { forceReleaseSeat } = await import('../firebase');
+                    await forceReleaseSeat(liveSession.sessionId, selectedSeat.number);
+                    setSelectedSeat(null);
+                  } catch (err) {
+                    alert('Failed to release seat: ' + err.message);
+                  }
+                }
+              }}
+            >
+              Force Release Seat
+            </button>
           </div>
 
           {remoteStream && (

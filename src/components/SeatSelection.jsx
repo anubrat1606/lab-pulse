@@ -19,10 +19,13 @@ const SeatSelection = ({ session, user, onSeatSelected, onBack }) => {
 
   const handleSeatClick = (seatNumber) => {
     const seatData = seats[seatNumber];
-    // Only allow selecting empty seats
+    // Only allow selecting empty seats or seats without a valid student ID
     if (!seatData || seatData.status === 'empty' || !seatData.studentId) {
       setSelectedSeat(seatNumber);
       setError('');
+    } else {
+      // Seat appears occupied - show warning
+      setError(`Seat #${seatNumber} appears to be occupied by ${seatData.studentName}. If this is incorrect, please contact faculty to release the seat.`);
     }
   };
 

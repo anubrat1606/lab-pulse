@@ -249,6 +249,56 @@ export const leaveSeat = async (sessionId, seatNumber) => {
     });
 };
 
+// Force release a seat (for faculty to clear dead seats)
+export const forceReleaseSeat = async (sessionId, seatNumber) => {
+    // Get student ID before clearing seat
+    const seatSnapshot = await get(ref(db, `sessions/${sessionId}/seats/${seatNumber}`));
+    const studentId = seatSnapshot.exists() ? seatSnapshot.val().studentId : null;
+    
+    // Update leave time in attendance
+    if (studentId) {
+        await updateLeaveTime(sessionId, studentId);
+    }
+    
+    // Clear the seat completely
+    await set(ref(db, `sessions/${sessionId}/seats/${seatNumber}`), {
+        status: 'empty',
+        studentId: null,
+        studentName: null,
+        occupiedAt: null,
+        submissions: null,
+        taskSubmissions: null,
+        isSharing: false
+    });
+};
+
+// Validate and clean up stale seats (seats occupied for too long without activity)
+export const validateAndCleanupSeats = async (sessionId) => {
+    const seatsSnapshot = await get(ref(db, `sessions/${sessionId}/seats`));
+    if (!seatsSnapshot.exists()) return { cleaned: 0, seats: [] };
+    
+    const seats = seatsSnapshot.val();
+    const cleanedSeats = [];
+    let cleanedCount = 0;
+    
+    // Check each occupied seat
+    for (const [seatNum, seatData] of Object.entries(seats)) {
+        if (seatData.status === 'occupied' && seatData.studentId) {
+            // If seat has been occupied for more than 6 hours, it's likely stale
+            const occupiedDuration = Date.now() - (seatData.occupiedAt || 0);
+            const sixHours = 6 * 60 * 60 * 1000;
+            
+            if (occupiedDuration > sixHours) {
+                await forceReleaseSeat(sessionId, seatNum);
+                cleanedSeats.push({ seatNum, studentId: seatData.studentId, studentName: seatData.studentName });
+                cleanedCount++;
+            }
+        }
+    }
+    
+    return { cleaned: cleanedCount, seats: cleanedSeats };
+};
+
 export const switchSeat = async (sessionId, oldSeat, newSeat, studentData) => {
     const oldSeatRef = ref(db, `sessions/${sessionId}/seats/${oldSeat}`);
     const newSeatRef = ref(db, `sessions/${sessionId}/seats/${newSeat}`);

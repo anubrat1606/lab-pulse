@@ -235,6 +235,8 @@ const EditSessionSettings = ({ session, onBack, onUpdate }) => {
                 <option value="B2">Section B2</option>
                 <option value="C1">Section C1</option>
                 <option value="C2">Section C2</option>
+                <option value="D1">Section D1</option>
+                <option value="D2">Section D2</option>
               </select>
             </div>
           </div>

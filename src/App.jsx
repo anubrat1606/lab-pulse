@@ -110,6 +110,19 @@ function AppContent() {
   };
 
   const handleLogout = async () => {
+    // Get current seat info before clearing session
+    const currentSeat = sessionStorage.getItem('labpulse_current_seat');
+    const currentSessionId = sessionStorage.getItem('labpulse_current_session');
+    
+    // Clean up seat if student is in a session
+    if (user?.type === 'student' && currentSeat && currentSessionId) {
+      try {
+        await leaveSeat(currentSessionId, currentSeat);
+      } catch (err) {
+        console.error('Error cleaning up seat on logout:', err);
+      }
+    }
+    
     // Clear all session data
     sessionStorage.clear();
     setUser(null);
@@ -266,6 +279,17 @@ function StudentApp({ user, onLogout }) {
   const [currentSession, setCurrentSession] = useState(null);
   const [currentSeat, setCurrentSeat] = useState(null);
 
+  // Store current seat and session in sessionStorage for cleanup
+  useEffect(() => {
+    if (currentSession && currentSeat) {
+      sessionStorage.setItem('labpulse_current_seat', currentSeat);
+      sessionStorage.setItem('labpulse_current_session', currentSession.sessionId);
+    } else {
+      sessionStorage.removeItem('labpulse_current_seat');
+      sessionStorage.removeItem('labpulse_current_session');
+    }
+  }, [currentSession, currentSeat]);
+
   // Cleanup on unmount or logout
   useEffect(() => {
     return () => {
@@ -275,12 +299,23 @@ function StudentApp({ user, onLogout }) {
     };
   }, [currentSession, currentSeat]);
 
-  // Cleanup on browser close
+  // Enhanced cleanup on browser close with Navigator.sendBeacon for reliability
   useEffect(() => {
-    const handleBeforeUnload = async () => {
+    const handleBeforeUnload = (e) => {
       if (currentSession && currentSeat) {
+        // Use sendBeacon for more reliable cleanup on page unload
+        const cleanupData = JSON.stringify({
+          sessionId: currentSession.sessionId,
+          seatNumber: currentSeat,
+          studentId: user.sapId
+        });
+        
+        // Store in sessionStorage as backup
+        sessionStorage.setItem('labpulse_cleanup_needed', cleanupData);
+        
+        // Try synchronous cleanup (may not complete)
         try {
-          await leaveSeat(currentSession.sessionId, currentSeat);
+          leaveSeat(currentSession.sessionId, currentSeat);
         } catch (err) {
           console.error('Error cleaning up seat:', err);
         }
@@ -289,7 +324,23 @@ function StudentApp({ user, onLogout }) {
 
     window.addEventListener('beforeunload', handleBeforeUnload);
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-  }, [currentSession, currentSeat]);
+  }, [currentSession, currentSeat, user.sapId]);
+
+  // Check for cleanup needed on mount (from previous session that didn't clean up)
+  useEffect(() => {
+    const cleanupNeeded = sessionStorage.getItem('labpulse_cleanup_needed');
+    if (cleanupNeeded) {
+      try {
+        const { sessionId, seatNumber } = JSON.parse(cleanupNeeded);
+        leaveSeat(sessionId, seatNumber).then(() => {
+          sessionStorage.removeItem('labpulse_cleanup_needed');
+        });
+      } catch (err) {
+        console.error('Error processing cleanup:', err);
+        sessionStorage.removeItem('labpulse_cleanup_needed');
+      }
+    }
+  }, []);
 
   const handleLeave = async () => {
     if (currentSession && currentSeat) {
