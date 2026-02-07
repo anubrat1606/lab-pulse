@@ -66,8 +66,8 @@ export const importStudents = async (students) => {
 
 export const generateSampleCSV = () => {
   return `sapId,name,year,semester,course,division,section,password
-70572500059,Rishit Sharma,2,3,CE,A,1,123456
-70572500060,Priya Patel,2,3,CE,A,1,123456
-70572500061,Rahul Kumar,2,3,CE,A,2,123456
-70572500062,Ananya Singh,2,3,CE,B,1,123456`;
+70572500059,Rishit Sharma,2,3,CE,A,A1,123456
+70572500060,Priya Patel,2,3,CE,A,A1,123456
+70572500061,Rahul Kumar,2,3,CE,A,A2,123456
+70572500062,Ananya Singh,2,3,CE,B,B1,123456`;
 };

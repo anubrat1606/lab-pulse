@@ -222,8 +222,12 @@ const StudentProfile = ({ user, onBack, onUpdate }) => {
             disabled={loading}
           >
             <option value="">Select section...</option>
-            <option value="1">Section 1</option>
-            <option value="2">Section 2</option>
+            <option value="A1">Section A1</option>
+            <option value="A2">Section A2</option>
+            <option value="B1">Section B1</option>
+            <option value="B2">Section B2</option>
+            <option value="C1">Section C1</option>
+            <option value="C2">Section C2</option>
           </select>
         </div>
 
