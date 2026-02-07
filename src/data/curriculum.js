@@ -8,7 +8,8 @@ export const curriculum = {
   divisions: [
     { id: 'A', label: 'Division A' },
     { id: 'B', label: 'Division B' },
-    { id: 'C', label: 'Division C' }
+    { id: 'C', label: 'Division C' },
+    { id: 'D', label: 'Division D' }
   ],
   semesters: {
     1: [
