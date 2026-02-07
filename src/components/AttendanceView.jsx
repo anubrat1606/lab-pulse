@@ -14,12 +14,31 @@ const AttendanceView = ({ sessionId, onBack }) => {
         const data = snapshot.val();
         setSessionData(data);
         
-        // Convert assignedStudents object to array
-        if (data.assignedStudents) {
+        // Handle both new sessions (with assignedStudents) and old sessions (without)
+        if (data.assignedStudents && Object.keys(data.assignedStudents).length > 0) {
+          // New session format - use assignedStudents
           const studentsArray = Object.values(data.assignedStudents);
           setAssignedStudents(studentsArray);
         } else {
-          setAssignedStudents([]);
+          // Old session format - build list from seats
+          const seats = data.seats || {};
+          const studentsFromSeats = {};
+          
+          Object.values(seats).forEach(seat => {
+            if (seat.studentId) {
+              studentsFromSeats[seat.studentId] = {
+                sapId: seat.studentId,
+                name: seat.studentName,
+                attendanceStatus: seat.status === 'occupied' || seat.status === 'submitted' ? 'Present' : 'Absent',
+                joinTime: seat.occupiedAt || null,
+                leaveTime: null,
+                marks: seat.marks || 0,
+                submissions: Object.keys(seat.submissions || {}).length
+              };
+            }
+          });
+          
+          setAssignedStudents(Object.values(studentsFromSeats));
         }
       } else {
         setAssignedStudents([]);
@@ -92,7 +111,14 @@ const AttendanceView = ({ sessionId, onBack }) => {
       </div>
 
       {assignedStudents.length === 0 ? (
-        <p style={{ color: 'var(--text-secondary)' }}>No students assigned to this session</p>
+        <div style={{ textAlign: 'center', padding: '3rem' }}>
+          <p style={{ color: 'var(--text-secondary)', fontSize: '1.1rem', marginBottom: '0.5rem' }}>
+            No students have joined this session yet
+          </p>
+          <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
+            Students will appear here when they occupy a seat
+          </p>
+        </div>
       ) : (
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
