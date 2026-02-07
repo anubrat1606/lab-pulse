@@ -78,7 +78,8 @@ const StartLabForm = ({ user, onBack, onSessionCreated }) => {
     }
 
     // When division or section changes, load student list
-    if ((name === 'division' || name === 'section') && newFormData.year && newFormData.semester && newFormData.division && newFormData.section) {
+    if ((name === 'division' || name === 'section' || name === 'year' || name === 'semester') && 
+        newFormData.year && newFormData.semester && newFormData.division && newFormData.section) {
       loadStudentList(parseInt(newFormData.year), parseInt(newFormData.semester), newFormData.division, newFormData.section);
     }
 
@@ -88,7 +89,9 @@ const StartLabForm = ({ user, onBack, onSessionCreated }) => {
   const loadStudentList = async (year, semester, division, section) => {
     setLoadingStudents(true);
     try {
+      console.log('Loading students for:', { year, semester, division, section });
       const students = await getStudentsBySection(year, semester, division, section);
+      console.log('Found students:', students);
       setStudentList(students);
     } catch (err) {
       console.error('Error loading students:', err);

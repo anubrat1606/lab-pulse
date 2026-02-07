@@ -62,12 +62,23 @@ export const getStudentsBySection = async (year, semester, division, section) =>
     if (!snapshot.exists()) return [];
     
     const students = snapshot.val();
-    return Object.values(students).filter(student => 
-        student.year === year &&
-        student.semester === semester &&
-        student.division === division &&
-        student.section === section
-    );
+    console.log('All students in DB:', students);
+    console.log('Filtering for:', { year, semester, division, section });
+    
+    const filtered = Object.values(students).filter(student => {
+        const match = student.year === year &&
+            student.semester === semester &&
+            student.division === division &&
+            String(student.section) === String(section); // Convert both to string for comparison
+        
+        if (match) {
+            console.log('Matched student:', student);
+        }
+        return match;
+    });
+    
+    console.log('Filtered students:', filtered);
+    return filtered;
 };
 
 export const isStudentInActiveSession = async (sapId) => {

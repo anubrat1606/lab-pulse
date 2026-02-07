@@ -13,7 +13,7 @@ export const curriculum = {
   semesters: {
     1: [
       { id: 1, label: 'Semester 1', subjects: ['calculus', 'beee', 'pps', 'bio', 'egd'] },
-      { id: 2, label: 'Semester 2', subjects: ['lade', 'physics', 'python', 'design thinking', 'eews'] }
+      { id: 2, label: 'Semester 2', subjects: ['lade', 'web designing', 'pr', 'oops', 'quantum physics'] }
     ],
     2: [
       { id: 3, label: 'Semester 3', subjects: ['dm', 'dsa', 'om', 'ps', 'dw'] },
@@ -36,10 +36,10 @@ export const curriculum = {
     'bio': { year: 1, semester: 1, label: 'Biology' },
     'egd': { year: 1, semester: 1, label: 'EGD' },
     'lade': { year: 1, semester: 2, label: 'LADE' },
-    'physics': { year: 1, semester: 2, label: 'Physics' },
-    'python': { year: 1, semester: 2, label: 'Python' },
-    'design thinking': { year: 1, semester: 2, label: 'Design Thinking' },
-    'eews': { year: 1, semester: 2, label: 'EEWS' },
+    'web designing': { year: 1, semester: 2, label: 'Web Designing' },
+    'pr': { year: 1, semester: 2, label: 'PR (Product Realization)' },
+    'oops': { year: 1, semester: 2, label: 'OOPS' },
+    'quantum physics': { year: 1, semester: 2, label: 'Quantum Physics' },
     // Year 2
     'dm': { year: 2, semester: 3, label: 'DM' },
     'dsa': { year: 2, semester: 3, label: 'DSA' },

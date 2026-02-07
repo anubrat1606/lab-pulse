@@ -50,15 +50,40 @@ function AppContent() {
   useEffect(() => {
     const initFaculty = async () => {
       try {
-        const snapshot = await get(child(ref(db), 'faculty/6304856'));
-        if (!snapshot.exists()) {
-          await set(ref(db, 'faculty/6304856'), {
+        // Add default faculty members if they don't exist
+        const facultyMembers = [
+          {
             id: '6304856',
             password: '123456',
             name: 'Faculty Admin',
-            createdAt: Date.now()
-          });
-          console.log('Default faculty created');
+            email: 'admin@nmims.edu',
+            department: 'Computer Engineering'
+          },
+          {
+            id: '6304857',
+            password: '123456',
+            name: 'Dr. Priya Sharma',
+            email: 'priya.sharma@nmims.edu',
+            department: 'Computer Engineering'
+          },
+          {
+            id: '6304858',
+            password: '123456',
+            name: 'Prof. Rahul Kumar',
+            email: 'rahul.kumar@nmims.edu',
+            department: 'Computer Science & DS'
+          }
+        ];
+
+        for (const faculty of facultyMembers) {
+          const snapshot = await get(child(ref(db), `faculty/${faculty.id}`));
+          if (!snapshot.exists()) {
+            await set(ref(db, `faculty/${faculty.id}`), {
+              ...faculty,
+              createdAt: Date.now()
+            });
+            console.log(`Created faculty: ${faculty.name}`);
+          }
         }
       } catch (err) {
         console.log('Firebase init:', err.message);
