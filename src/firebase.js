@@ -219,12 +219,13 @@ export const occupySeat = async (sessionId, seatNumber, studentData) => {
                 return; // Abort transaction
             }
             
-            // Seat is available or already occupied by this student
+            // Seat is available or already occupied by this student (rejoining)
+            // Always update occupiedAt to current time for rejoins
             return {
                 status: 'occupied',
                 studentId: studentData.sapId,
                 studentName: studentData.name,
-                occupiedAt: currentData?.occupiedAt || Date.now(),
+                occupiedAt: Date.now(), // Always set to current time (even for rejoins)
                 submissions: currentData?.submissions || {},
                 taskSubmissions: currentData?.taskSubmissions || {},
                 isSharing: currentData?.isSharing || false
@@ -235,7 +236,7 @@ export const occupySeat = async (sessionId, seatNumber, studentData) => {
             throw new Error('Seat is already occupied by another student');
         }
         
-        // Mark attendance automatically
+        // Mark attendance automatically (this will reset leave time and update join time)
         const session = await getSession(sessionId);
         if (session && session.createdAt) {
             await markAttendance(sessionId, studentData.sapId, studentData, session.createdAt);

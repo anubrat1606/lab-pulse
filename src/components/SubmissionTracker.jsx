@@ -103,7 +103,7 @@ const SubmissionTracker = ({ session, onBack }) => {
             }}>
               <thead>
                 <tr style={{ background: 'var(--bg-dark)', borderBottom: '2px solid var(--border-color)' }}>
-                  <th style={{ padding: '1rem', textAlign: 'left', position: 'sticky', left: 0, background: 'var(--bg-dark)', zIndex: 1 }}>
+                  <th style={{ padding: '1rem', textAlign: 'left', position: 'sticky', left: 0, background: 'var(--bg-dark)', zIndex: 3, boxShadow: '2px 0 5px rgba(0,0,0,0.1)' }}>
                     Student (Seat)
                   </th>
                   {tasks.map(task => (
@@ -124,7 +124,8 @@ const SubmissionTracker = ({ session, onBack }) => {
                     position: 'sticky',
                     left: 0,
                     background: 'var(--bg-light)',
-                    zIndex: 1
+                    zIndex: 2,
+                    boxShadow: '2px 0 5px rgba(0,0,0,0.1)'
                   }}>
                     Completion Count
                   </td>
@@ -172,7 +173,8 @@ const SubmissionTracker = ({ session, onBack }) => {
                         position: 'sticky',
                         left: 0,
                         background: student.attendanceStatus === 'Absent' ? 'rgba(244, 67, 54, 0.05)' : 'var(--bg)',
-                        zIndex: 1
+                        zIndex: 2,
+                        boxShadow: '2px 0 5px rgba(0,0,0,0.1)'
                       }}>
                         {student.studentName}
                         <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '0.25rem' }}>

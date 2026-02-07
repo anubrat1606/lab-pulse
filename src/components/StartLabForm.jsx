@@ -76,6 +76,12 @@ const StartLabForm = ({ user, onBack, onSessionCreated }) => {
       setStudentList([]);
     }
 
+    // When division changes, reset section
+    if (name === 'division') {
+      newFormData.section = '';
+      setStudentList([]);
+    }
+
     // When semester changes, update available subjects
     if (name === 'semester' && value) {
       const subjects = getSubjectsForSemester(parseInt(newFormData.year), parseInt(value));
@@ -284,16 +290,33 @@ const StartLabForm = ({ user, onBack, onSessionCreated }) => {
             onChange={handleChange}
             className="form-select"
             required
+            disabled={!formData.division}
           >
             <option value="">Choose a section...</option>
-            <option value="A1">Section A1</option>
-            <option value="A2">Section A2</option>
-            <option value="B1">Section B1</option>
-            <option value="B2">Section B2</option>
-            <option value="C1">Section C1</option>
-            <option value="C2">Section C2</option>
-            <option value="D1">Section D1</option>
-            <option value="D2">Section D2</option>
+            {formData.division === 'A' && (
+              <>
+                <option value="A1">Section A1</option>
+                <option value="A2">Section A2</option>
+              </>
+            )}
+            {formData.division === 'B' && (
+              <>
+                <option value="B1">Section B1</option>
+                <option value="B2">Section B2</option>
+              </>
+            )}
+            {formData.division === 'C' && (
+              <>
+                <option value="C1">Section C1</option>
+                <option value="C2">Section C2</option>
+              </>
+            )}
+            {formData.division === 'D' && (
+              <>
+                <option value="D1">Section D1</option>
+                <option value="D2">Section D2</option>
+              </>
+            )}
           </select>
         </div>
 

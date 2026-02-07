@@ -386,16 +386,32 @@ const HomePage = ({ onLogin }) => {
 
               <div className="form-group">
                 <label className="form-label">Section *</label>
-                <select name="section" value={formData.section} onChange={handleChange} className="form-select" required>
+                <select name="section" value={formData.section} onChange={handleChange} className="form-select" required disabled={!formData.division}>
                   <option value="">Select section</option>
-                  <option value="A1">Section A1</option>
-                  <option value="A2">Section A2</option>
-                  <option value="B1">Section B1</option>
-                  <option value="B2">Section B2</option>
-                  <option value="C1">Section C1</option>
-                  <option value="C2">Section C2</option>
-                  <option value="D1">Section D1</option>
-                  <option value="D2">Section D2</option>
+                  {formData.division === 'A' && (
+                    <>
+                      <option value="A1">Section A1</option>
+                      <option value="A2">Section A2</option>
+                    </>
+                  )}
+                  {formData.division === 'B' && (
+                    <>
+                      <option value="B1">Section B1</option>
+                      <option value="B2">Section B2</option>
+                    </>
+                  )}
+                  {formData.division === 'C' && (
+                    <>
+                      <option value="C1">Section C1</option>
+                      <option value="C2">Section C2</option>
+                    </>
+                  )}
+                  {formData.division === 'D' && (
+                    <>
+                      <option value="D1">Section D1</option>
+                      <option value="D2">Section D2</option>
+                    </>
+                  )}
                 </select>
               </div>
 
