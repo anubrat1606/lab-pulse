@@ -1,11 +1,14 @@
 import React, { useState, useEffect } from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { db, ref, get, child, set, leaveSeat } from './firebase';
 import HomePage from './components/HomePage';
 import FacultyDashboard from './components/FacultyDashboard';
+import FacultyProfile from './components/FacultyProfile';
 import StartLabForm from './components/StartLabForm';
 import LabSessionView from './components/LabSessionView';
 import PreviousLabs from './components/PreviousLabs';
 import SemesterReport from './components/SemesterReport';
+import BulkImportStudents from './components/BulkImportStudents';
 import StudentDashboard from './components/StudentDashboard';
 import StudentProfile from './components/StudentProfile';
 import SeatSelection from './components/SeatSelection';
@@ -13,50 +16,35 @@ import StudentLabView from './components/StudentLabView';
 import ErrorBoundary from './components/ErrorBoundary';
 import './App.css';
 
-function App() {
+// Protected Route Component
+const ProtectedRoute = ({ children, user, requiredType }) => {
+  if (!user) {
+    return <Navigate to="/" replace />;
+  }
+  if (requiredType && user.type !== requiredType) {
+    return <Navigate to="/" replace />;
+  }
+  return children;
+};
+
+function AppContent() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  
   const [user, setUser] = useState(() => {
-    const savedUser = localStorage.getItem('labpulse_user');
+    // Use sessionStorage instead of localStorage for security
+    const savedUser = sessionStorage.getItem('labpulse_user');
     return savedUser ? JSON.parse(savedUser) : null;
   });
-  const [view, setView] = useState(() => {
-    return localStorage.getItem('labpulse_view') || 'dashboard';
-  });
-  const [currentSession, setCurrentSession] = useState(() => {
-    const savedSession = localStorage.getItem('labpulse_session');
-    return savedSession ? JSON.parse(savedSession) : null;
-  });
-  const [currentSeat, setCurrentSeat] = useState(() => {
-    return localStorage.getItem('labpulse_seat') || null;
-  });
 
-  // Persist state changes
+  // Persist only user data in sessionStorage
   useEffect(() => {
     if (user) {
-      localStorage.setItem('labpulse_user', JSON.stringify(user));
+      sessionStorage.setItem('labpulse_user', JSON.stringify(user));
     } else {
-      localStorage.removeItem('labpulse_user');
+      sessionStorage.removeItem('labpulse_user');
     }
   }, [user]);
-
-  useEffect(() => {
-    localStorage.setItem('labpulse_view', view);
-  }, [view]);
-
-  useEffect(() => {
-    if (currentSession) {
-      localStorage.setItem('labpulse_session', JSON.stringify(currentSession));
-    } else {
-      localStorage.removeItem('labpulse_session');
-    }
-  }, [currentSession]);
-
-  useEffect(() => {
-    if (currentSeat) {
-      localStorage.setItem('labpulse_seat', currentSeat);
-    } else {
-      localStorage.removeItem('labpulse_seat');
-    }
-  }, [currentSeat]);
 
   // Initialize default faculty on first load
   useEffect(() => {
@@ -79,139 +67,218 @@ function App() {
     initFaculty();
   }, []);
 
-  // Cleanup seat on browser close/refresh for students
+  // Security: Clear session data if URL is accessed directly (not from navigation)
   useEffect(() => {
-    const handleBeforeUnload = async (e) => {
-      if (user?.type === 'student' && currentSession && currentSeat) {
+    // If user navigates directly to a protected route without proper session data, redirect
+    if (location.pathname !== '/' && !user) {
+      navigate('/', { replace: true });
+    }
+  }, [location.pathname, user, navigate]);
+
+  const handleLogin = (userData) => {
+    setUser(userData);
+    if (userData.type === 'faculty') {
+      navigate('/faculty');
+    } else {
+      navigate('/student');
+    }
+  };
+
+  const handleLogout = async () => {
+    // Clear all session data
+    sessionStorage.clear();
+    setUser(null);
+    navigate('/', { replace: true });
+  };
+
+  return (
+    <Routes>
+      {/* Public Route - Login Page */}
+      <Route 
+        path="/" 
+        element={
+          user ? (
+            <Navigate to={user.type === 'faculty' ? '/faculty' : '/student'} replace />
+          ) : (
+            <HomePage onLogin={handleLogin} />
+          )
+        } 
+      />
+
+      {/* Faculty Routes */}
+      <Route
+        path="/faculty/*"
+        element={
+          <ProtectedRoute user={user} requiredType="faculty">
+            <FacultyApp user={user} onLogout={handleLogout} />
+          </ProtectedRoute>
+        }
+      />
+
+      {/* Student Routes */}
+      <Route
+        path="/student/*"
+        element={
+          <ProtectedRoute user={user} requiredType="student">
+            <StudentApp user={user} onLogout={handleLogout} />
+          </ProtectedRoute>
+        }
+      />
+
+      {/* Catch all - redirect to home */}
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}
+
+// Faculty App Component
+function FacultyApp({ user, onLogout }) {
+  const navigate = useNavigate();
+  const [view, setView] = useState('dashboard');
+  const [currentSession, setCurrentSession] = useState(null);
+
+  return (
+    <>
+      <header className="header">
+        <h1 className="header-title">LAB-PULSE</h1>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
+          <span style={{ color: 'rgba(255,255,255,0.8)' }}>
+            {user.name || user.id}
+          </span>
+          <button className="btn btn-outline" onClick={onLogout} style={{ color: '#fff', borderColor: 'rgba(255,255,255,0.3)' }}>
+            Logout
+          </button>
+        </div>
+      </header>
+
+      <div className="lab-container">
+        {view === 'dashboard' && (
+          <FacultyDashboard 
+            user={user}
+            onStartLab={() => setView('startLab')}
+            onPreviousLabs={() => setView('previousLabs')}
+            onSemesterReport={() => setView('semesterReport')}
+            onBulkImport={() => setView('bulkImport')}
+            onEditProfile={() => setView('profile')}
+            onViewSession={(session) => {
+              setCurrentSession(session);
+              setView('session');
+            }}
+          />
+        )}
+
+        {view === 'profile' && (
+          <FacultyProfile 
+            user={user}
+            onBack={() => setView('dashboard')}
+            onUpdate={(updatedUser) => {
+              // Update user in parent component
+              onLogout(); // Force re-login with updated data
+            }}
+          />
+        )}
+
+        {view === 'startLab' && (
+          <StartLabForm 
+            user={user}
+            onBack={() => setView('dashboard')}
+            onSessionCreated={(session) => {
+              setCurrentSession(session);
+              setView('session');
+            }}
+          />
+        )}
+
+        {view === 'session' && currentSession && (
+          <ErrorBoundary>
+            <LabSessionView 
+              session={currentSession}
+              user={user}
+              onBack={() => {
+                setView('dashboard');
+                setCurrentSession(null);
+              }}
+              onEndSession={() => {
+                setView('dashboard');
+                setCurrentSession(null);
+              }}
+            />
+          </ErrorBoundary>
+        )}
+
+        {view === 'previousLabs' && (
+          <PreviousLabs 
+            user={user}
+            onBack={() => setView('dashboard')}
+            onViewSession={(session) => {
+              setCurrentSession(session);
+              setView('session');
+            }}
+          />
+        )}
+
+        {view === 'semesterReport' && (
+          <SemesterReport 
+            user={user}
+            onBack={() => setView('dashboard')}
+          />
+        )}
+
+        {view === 'bulkImport' && (
+          <BulkImportStudents 
+            onBack={() => setView('dashboard')}
+          />
+        )}
+      </div>
+    </>
+  );
+}
+
+// Student App Component
+function StudentApp({ user, onLogout }) {
+  const navigate = useNavigate();
+  const [view, setView] = useState('dashboard');
+  const [currentSession, setCurrentSession] = useState(null);
+  const [currentSeat, setCurrentSeat] = useState(null);
+
+  // Cleanup on unmount or logout
+  useEffect(() => {
+    return () => {
+      if (currentSession && currentSeat) {
+        leaveSeat(currentSession.sessionId, currentSeat).catch(console.error);
+      }
+    };
+  }, [currentSession, currentSeat]);
+
+  // Cleanup on browser close
+  useEffect(() => {
+    const handleBeforeUnload = async () => {
+      if (currentSession && currentSeat) {
         try {
-          // Use sendBeacon for reliable cleanup on page unload
-          const cleanupData = {
-            sessionId: currentSession.sessionId,
-            seatNumber: currentSeat
-          };
-          
-          // Synchronous cleanup
           await leaveSeat(currentSession.sessionId, currentSeat);
         } catch (err) {
-          console.error('Error cleaning up seat on unload:', err);
+          console.error('Error cleaning up seat:', err);
         }
       }
     };
 
     window.addEventListener('beforeunload', handleBeforeUnload);
-    
-    return () => {
-      window.removeEventListener('beforeunload', handleBeforeUnload);
-    };
-  }, [user, currentSession, currentSeat]);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [currentSession, currentSeat]);
 
-  const handleLogin = (userData) => {
-    setUser(userData);
-    setView('dashboard');
-  };
-
-  const handleLogout = async () => {
-    // If student is in a session, clean up their seat
-    if (user?.type === 'student' && currentSession && currentSeat) {
+  const handleLeave = async () => {
+    if (currentSession && currentSeat) {
       try {
         await leaveSeat(currentSession.sessionId, currentSeat);
       } catch (err) {
         console.error('Error leaving seat:', err);
       }
     }
-    
-    setUser(null);
-    setView('dashboard');
     setCurrentSession(null);
     setCurrentSeat(null);
+    setView('dashboard');
   };
 
-  // Show home page if not logged in
-  if (!user) {
-    return <HomePage onLogin={handleLogin} />;
-  }
-
-  // ==================== FACULTY VIEWS ====================
-  if (user.type === 'faculty') {
-    return (
-      <>
-        <header className="header">
-          <h1 className="header-title">LAB-PULSE</h1>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
-            <span style={{ color: 'rgba(255,255,255,0.8)' }}>
-              {user.name || user.id}
-            </span>
-            <button className="btn btn-outline" onClick={handleLogout} style={{ color: '#fff', borderColor: 'rgba(255,255,255,0.3)' }}>
-              Logout
-            </button>
-          </div>
-        </header>
-
-        <div className="lab-container">
-          {view === 'dashboard' && (
-            <FacultyDashboard 
-              user={user}
-              onStartLab={() => setView('startLab')}
-              onPreviousLabs={() => setView('previousLabs')}
-              onSemesterReport={() => setView('semesterReport')}
-              onViewSession={(session) => {
-                setCurrentSession(session);
-                setView('session');
-              }}
-            />
-          )}
-
-          {view === 'startLab' && (
-            <StartLabForm 
-              user={user}
-              onBack={() => setView('dashboard')}
-              onSessionCreated={(session) => {
-                setCurrentSession(session);
-                setView('session');
-              }}
-            />
-          )}
-
-          {view === 'session' && currentSession && (
-            <ErrorBoundary>
-              <LabSessionView 
-                session={currentSession}
-                user={user}
-                onBack={() => {
-                  setView('dashboard');
-                  setCurrentSession(null);
-                }}
-                onEndSession={() => {
-                  setView('dashboard');
-                  setCurrentSession(null);
-                }}
-              />
-            </ErrorBoundary>
-          )}
-
-          {view === 'previousLabs' && (
-            <PreviousLabs 
-              user={user}
-              onBack={() => setView('dashboard')}
-              onViewSession={(session) => {
-                setCurrentSession(session);
-                setView('session');
-              }}
-            />
-          )}
-
-          {view === 'semesterReport' && (
-            <SemesterReport 
-              user={user}
-              onBack={() => setView('dashboard')}
-            />
-          )}
-        </div>
-      </>
-    );
-  }
-
-  // ==================== STUDENT VIEWS ====================
   return (
     <>
       <header className="header">
@@ -220,7 +287,7 @@ function App() {
           <span style={{ color: 'rgba(255,255,255,0.8)' }}>
             {user.name} ({user.sapId})
           </span>
-          <button className="btn btn-outline" onClick={handleLogout} style={{ color: '#fff', borderColor: 'rgba(255,255,255,0.3)' }}>
+          <button className="btn btn-outline" onClick={onLogout} style={{ color: '#fff', borderColor: 'rgba(255,255,255,0.3)' }}>
             Logout
           </button>
         </div>
@@ -243,8 +310,8 @@ function App() {
             user={user}
             onBack={() => setView('dashboard')}
             onUpdate={(updatedUser) => {
-              setUser(updatedUser);
-              setView('dashboard');
+              // Update user in parent component
+              onLogout(); // Force re-login with updated data
             }}
           />
         )}
@@ -271,16 +338,20 @@ function App() {
               user={user}
               seatNumber={currentSeat}
               onSwitchSeat={(newSeat) => setCurrentSeat(newSeat)}
-              onLeave={() => {
-                setCurrentSession(null);
-                setCurrentSeat(null);
-                setView('dashboard');
-              }}
+              onLeave={handleLeave}
             />
           </ErrorBoundary>
         )}
       </div>
     </>
+  );
+}
+
+function App() {
+  return (
+    <Router>
+      <AppContent />
+    </Router>
   );
 }
 

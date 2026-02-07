@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { subscribeToSeats, occupySeat } from '../firebase';
+import { subscribeToSeats, occupySeat, isStudentInActiveSession } from '../firebase';
 import Lab123 from './Lab123';
 import Lab4567 from './Lab4567';
 import HPC from './HPC';
@@ -33,6 +33,14 @@ const SeatSelection = ({ session, user, onSeatSelected, onBack }) => {
     setError('');
     
     try {
+      // Check if student is already in another active session
+      const sessionCheck = await isStudentInActiveSession(user.sapId);
+      if (sessionCheck.inSession) {
+        setError(`You are already in an active session: "${sessionCheck.sessionTitle}". Please leave that session first.`);
+        setLoading(false);
+        return;
+      }
+      
       await occupySeat(session.sessionId, selectedSeat, {
         sapId: user.sapId,
         name: user.name

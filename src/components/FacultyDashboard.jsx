@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { getFacultyStats, getAllActiveSessions } from '../firebase';
 
-const FacultyDashboard = ({ user, onStartLab, onPreviousLabs, onSemesterReport, onViewSession }) => {
+const FacultyDashboard = ({ user, onStartLab, onPreviousLabs, onSemesterReport, onViewSession, onBulkImport, onEditProfile }) => {
   const [stats, setStats] = useState({ completed: 0, total: 0 });
   const [activeSessions, setActiveSessions] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -26,9 +26,18 @@ const FacultyDashboard = ({ user, onStartLab, onPreviousLabs, onSemesterReport, 
 
   return (
     <div className="fade-in" style={{ width: '100%', maxWidth: '900px' }}>
-      <h2 style={{ marginBottom: '2rem', textAlign: 'center' }}>
-        Welcome, {user.name || 'Faculty'}
-      </h2>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem' }}>
+        <h2 style={{ margin: 0 }}>
+          Welcome, {user.name || 'Faculty'}
+        </h2>
+        <button 
+          className="btn btn-outline" 
+          onClick={onEditProfile}
+          style={{ fontSize: '0.9rem', padding: '0.5rem 1rem' }}
+        >
+          Edit Profile
+        </button>
+      </div>
 
       {/* Stats Cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '1.5rem', marginBottom: '2rem' }}>
@@ -43,7 +52,7 @@ const FacultyDashboard = ({ user, onStartLab, onPreviousLabs, onSemesterReport, 
       </div>
 
       {/* Action Buttons */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1.5rem', marginBottom: '2rem' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '1.5rem', marginBottom: '1rem' }}>
         <button 
           className="btn btn-primary" 
           onClick={onStartLab}
@@ -58,12 +67,22 @@ const FacultyDashboard = ({ user, onStartLab, onPreviousLabs, onSemesterReport, 
         >
           Previous Labs
         </button>
+      </div>
+      
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '1.5rem', marginBottom: '2rem' }}>
         <button 
           className="btn btn-secondary" 
           onClick={onSemesterReport}
           style={{ padding: '2rem', fontSize: '1.25rem' }}
         >
           Semester Report
+        </button>
+        <button 
+          className="btn btn-outline" 
+          onClick={onBulkImport}
+          style={{ padding: '2rem', fontSize: '1.25rem' }}
+        >
+          Import Students
         </button>
       </div>
 

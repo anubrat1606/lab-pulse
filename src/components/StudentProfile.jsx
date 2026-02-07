@@ -6,12 +6,19 @@ const StudentProfile = ({ user, onBack, onUpdate }) => {
   const [formData, setFormData] = useState({
     year: user.year || '',
     division: user.division || '',
+    section: user.section || '',
     semester: user.semester || ''
+  });
+  const [passwordData, setPasswordData] = useState({
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: ''
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [availableSemesters, setAvailableSemesters] = useState([]);
+  const [showPasswordChange, setShowPasswordChange] = useState(false);
 
   useEffect(() => {
     if (formData.year) {
@@ -38,6 +45,7 @@ const StudentProfile = ({ user, onBack, onUpdate }) => {
       const updateData = {
         year: parseInt(formData.year),
         division: formData.division,
+        section: formData.section,
         semester: parseInt(formData.semester)
       };
 
@@ -52,6 +60,50 @@ const StudentProfile = ({ user, onBack, onUpdate }) => {
       }, 1500);
     } catch (err) {
       setError('Failed to update profile: ' + err.message);
+    }
+    setLoading(false);
+  };
+
+  const handlePasswordChange = async () => {
+    setLoading(true);
+    setError('');
+    setSuccess('');
+
+    try {
+      // Validate current password
+      if (passwordData.currentPassword !== user.password) {
+        setError('Current password is incorrect');
+        setLoading(false);
+        return;
+      }
+
+      // Validate new password
+      if (passwordData.newPassword.length < 6) {
+        setError('New password must be at least 6 characters');
+        setLoading(false);
+        return;
+      }
+
+      if (passwordData.newPassword !== passwordData.confirmPassword) {
+        setError('New passwords do not match');
+        setLoading(false);
+        return;
+      }
+
+      await updateStudent(user.sapId, { password: passwordData.newPassword });
+
+      setSuccess('Password changed successfully!');
+      setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' });
+      setShowPasswordChange(false);
+      
+      setTimeout(() => {
+        onUpdate({
+          ...user,
+          password: passwordData.newPassword
+        });
+      }, 1500);
+    } catch (err) {
+      setError('Failed to change password: ' + err.message);
     }
     setLoading(false);
   };
@@ -160,6 +212,21 @@ const StudentProfile = ({ user, onBack, onUpdate }) => {
           </select>
         </div>
 
+        <div className="form-group">
+          <label className="form-label">Section</label>
+          <select
+            name="section"
+            value={formData.section}
+            onChange={handleChange}
+            className="form-select"
+            disabled={loading}
+          >
+            <option value="">Select section...</option>
+            <option value="1">Section 1</option>
+            <option value="2">Section 2</option>
+          </select>
+        </div>
+
         <div style={{ display: 'flex', gap: '1rem' }}>
           <button
             className="btn btn-outline"
@@ -172,12 +239,83 @@ const StudentProfile = ({ user, onBack, onUpdate }) => {
           <button
             className="btn btn-primary"
             onClick={handleUpdate}
-            disabled={loading || !formData.year || !formData.division || !formData.semester}
+            disabled={loading || !formData.year || !formData.division || !formData.section || !formData.semester}
             style={{ flex: 1 }}
           >
             {loading ? 'Updating...' : 'Save Changes'}
           </button>
         </div>
+      </div>
+
+      <div className="card" style={{ marginTop: '1.5rem' }}>
+        <div className="card-header">Change Password</div>
+        
+        {!showPasswordChange ? (
+          <button
+            className="btn btn-outline"
+            onClick={() => setShowPasswordChange(true)}
+            style={{ width: '100%' }}
+          >
+            Change Password
+          </button>
+        ) : (
+          <>
+            <div className="form-group">
+              <label className="form-label">Current Password</label>
+              <input
+                type="password"
+                value={passwordData.currentPassword}
+                onChange={(e) => setPasswordData({ ...passwordData, currentPassword: e.target.value })}
+                className="form-input"
+                placeholder="Enter current password"
+              />
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">New Password</label>
+              <input
+                type="password"
+                value={passwordData.newPassword}
+                onChange={(e) => setPasswordData({ ...passwordData, newPassword: e.target.value })}
+                className="form-input"
+                placeholder="Enter new password (min 6 characters)"
+              />
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Confirm New Password</label>
+              <input
+                type="password"
+                value={passwordData.confirmPassword}
+                onChange={(e) => setPasswordData({ ...passwordData, confirmPassword: e.target.value })}
+                className="form-input"
+                placeholder="Confirm new password"
+              />
+            </div>
+
+            <div style={{ display: 'flex', gap: '1rem' }}>
+              <button
+                className="btn btn-outline"
+                onClick={() => {
+                  setShowPasswordChange(false);
+                  setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' });
+                }}
+                disabled={loading}
+                style={{ flex: 1 }}
+              >
+                Cancel
+              </button>
+              <button
+                className="btn btn-primary"
+                onClick={handlePasswordChange}
+                disabled={loading || !passwordData.currentPassword || !passwordData.newPassword || !passwordData.confirmPassword}
+                style={{ flex: 1 }}
+              >
+                {loading ? 'Changing...' : 'Change Password'}
+              </button>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

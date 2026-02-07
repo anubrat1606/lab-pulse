@@ -35,6 +35,11 @@ const SubmissionTracker = ({ session, onBack }) => {
     return student.taskSubmissions[taskId];
   };
 
+  // Calculate completion count for each task
+  const getTaskCompletionCount = (taskId) => {
+    return students.filter(student => student.taskSubmissions[taskId]).length;
+  };
+
   return (
     <div className="fade-in" style={{ width: '100%', maxWidth: '1200px' }}>
       <div className="card">
@@ -73,6 +78,42 @@ const SubmissionTracker = ({ session, onBack }) => {
                 </tr>
               </thead>
               <tbody>
+                {/* Completion Count Row */}
+                <tr style={{ background: 'var(--bg-light)', borderBottom: '2px solid var(--border-color)', fontWeight: '600' }}>
+                  <td style={{ 
+                    padding: '1rem', 
+                    position: 'sticky',
+                    left: 0,
+                    background: 'var(--bg-light)',
+                    zIndex: 1
+                  }}>
+                    Completion Count
+                  </td>
+                  {tasks.map(task => {
+                    const completedCount = getTaskCompletionCount(task.taskId);
+                    const totalCount = students.length;
+                    const percentage = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
+                    
+                    return (
+                      <td key={task.taskId} style={{ padding: '1rem', textAlign: 'center' }}>
+                        <div style={{ 
+                          display: 'inline-block',
+                          padding: '0.5rem 1rem',
+                          background: percentage === 100 ? 'var(--success-bg)' : percentage > 0 ? 'var(--warning-bg)' : 'var(--bg-dark)',
+                          color: percentage === 100 ? 'var(--success)' : percentage > 0 ? 'var(--warning)' : 'var(--text-secondary)',
+                          borderRadius: '4px',
+                          fontWeight: '600'
+                        }}>
+                          {completedCount}/{totalCount}
+                          <div style={{ fontSize: '0.75rem', marginTop: '0.25rem' }}>
+                            ({percentage}%)
+                          </div>
+                        </div>
+                      </td>
+                    );
+                  })}
+                </tr>
+
                 {students.length === 0 ? (
                   <tr>
                     <td colSpan={tasks.length + 1} style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-secondary)' }}>

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { createSession, uploadFile, getAllActiveSessions } from '../firebase';
+import { createSession, uploadFile, getAllActiveSessions, getStudentsBySection } from '../firebase';
 import { curriculum, getSubjectsForYear, getSubjectsForSemester } from '../data/curriculum';
 
 const StartLabForm = ({ user, onBack, onSessionCreated }) => {
@@ -22,6 +22,10 @@ const StartLabForm = ({ user, onBack, onSessionCreated }) => {
   const [availableSubjects, setAvailableSubjects] = useState([]);
 
   const [activeLabIds, setActiveLabIds] = useState([]);
+  
+  // Student list preview
+  const [studentList, setStudentList] = useState([]);
+  const [loadingStudents, setLoadingStudents] = useState(false);
   
   // Task assignment system state
   const [submissionMode, setSubmissionMode] = useState('single');
@@ -62,6 +66,7 @@ const StartLabForm = ({ user, onBack, onSessionCreated }) => {
       newFormData.semester = '';
       newFormData.subject = '';
       setAvailableSubjects([]);
+      setStudentList([]);
     }
 
     // When semester changes, update available subjects
@@ -69,9 +74,27 @@ const StartLabForm = ({ user, onBack, onSessionCreated }) => {
       const subjects = getSubjectsForSemester(parseInt(newFormData.year), parseInt(value));
       setAvailableSubjects(subjects);
       newFormData.subject = '';
+      setStudentList([]);
+    }
+
+    // When division or section changes, load student list
+    if ((name === 'division' || name === 'section') && newFormData.year && newFormData.semester && newFormData.division && newFormData.section) {
+      loadStudentList(parseInt(newFormData.year), parseInt(newFormData.semester), newFormData.division, newFormData.section);
     }
 
     setFormData(newFormData);
+  };
+
+  const loadStudentList = async (year, semester, division, section) => {
+    setLoadingStudents(true);
+    try {
+      const students = await getStudentsBySection(year, semester, division, section);
+      setStudentList(students);
+    } catch (err) {
+      console.error('Error loading students:', err);
+      setStudentList([]);
+    }
+    setLoadingStudents(false);
   };
 
   // Task management functions
@@ -257,6 +280,53 @@ const StartLabForm = ({ user, onBack, onSessionCreated }) => {
             <option value="2">Section 2</option>
           </select>
         </div>
+
+        {/* Student List Preview */}
+        {formData.year && formData.semester && formData.division && formData.section && (
+          <div style={{ 
+            background: 'var(--bg-light)', 
+            padding: '1rem', 
+            borderRadius: '8px',
+            marginBottom: '1rem'
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+              <strong style={{ fontSize: '0.9rem' }}>Students in this section:</strong>
+              <span style={{ 
+                background: 'var(--maroon)', 
+                color: 'white', 
+                padding: '0.25rem 0.75rem', 
+                borderRadius: '12px',
+                fontSize: '0.85rem',
+                fontWeight: '600'
+              }}>
+                {studentList.length} students
+              </span>
+            </div>
+            {loadingStudents ? (
+              <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>Loading students...</p>
+            ) : studentList.length === 0 ? (
+              <p style={{ color: 'var(--warning)', fontSize: '0.85rem' }}>
+                No students found in this section. Students need to register first.
+              </p>
+            ) : (
+              <div style={{ 
+                maxHeight: '150px', 
+                overflowY: 'auto', 
+                marginTop: '0.5rem',
+                fontSize: '0.85rem'
+              }}>
+                {studentList.map((student, idx) => (
+                  <div key={student.sapId} style={{ 
+                    padding: '0.5rem', 
+                    borderBottom: idx < studentList.length - 1 ? '1px solid var(--border-color)' : 'none'
+                  }}>
+                    {student.name} ({student.sapId})
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         <div className="form-group">
           <label className="form-label">Semester *</label>

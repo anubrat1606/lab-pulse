@@ -35,6 +35,10 @@ export const getFaculty = async (facultyId) => {
     return snapshot.exists() ? snapshot.val() : null;
 };
 
+export const updateFaculty = async (facultyId, data) => {
+    await update(ref(db, `faculty/${facultyId}`), data);
+};
+
 // ==================== STUDENT FUNCTIONS ====================
 
 export const createStudent = async (sapId, data) => {
@@ -51,6 +55,38 @@ export const getStudent = async (sapId) => {
 
 export const updateStudent = async (sapId, data) => {
     await update(ref(db, `students/${sapId}`), data);
+};
+
+export const getStudentsBySection = async (year, semester, division, section) => {
+    const snapshot = await get(child(ref(db), 'students'));
+    if (!snapshot.exists()) return [];
+    
+    const students = snapshot.val();
+    return Object.values(students).filter(student => 
+        student.year === year &&
+        student.semester === semester &&
+        student.division === division &&
+        student.section === section
+    );
+};
+
+export const isStudentInActiveSession = async (sapId) => {
+    const sessionsSnapshot = await get(child(ref(db), 'sessions'));
+    if (!sessionsSnapshot.exists()) return false;
+    
+    const sessions = sessionsSnapshot.val();
+    for (const sessionId in sessions) {
+        const session = sessions[sessionId];
+        if (session.status === 'active' && session.seats) {
+            for (const seatNum in session.seats) {
+                const seat = session.seats[seatNum];
+                if (seat.studentId === sapId) {
+                    return { inSession: true, sessionId, sessionTitle: session.title };
+                }
+            }
+        }
+    }
+    return { inSession: false };
 };
 
 // ==================== SESSION FUNCTIONS ====================
@@ -104,6 +140,10 @@ export const endSession = async (sessionId, marksData = {}) => {
         });
         await remove(ref(db, `activeLabSessions/${session.labId}`));
     }
+};
+
+export const updateSessionSettings = async (sessionId, updates) => {
+    await update(ref(db, `sessions/${sessionId}`), updates);
 };
 
 // ==================== SEAT FUNCTIONS ====================

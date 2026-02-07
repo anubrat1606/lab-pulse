@@ -10,6 +10,7 @@ import Lab4567 from './Lab4567';
 import HPC from './HPC';
 import EndLabForm from './EndLabForm';
 import SubmissionTracker from './SubmissionTracker';
+import EditSessionSettings from './EditSessionSettings';
 
 const RemoteVideo = ({ stream, label }) => {
   const videoRef = useRef(null);
@@ -38,6 +39,7 @@ const LabSessionView = ({ session, onBack, onEndSession, user }) => {
   const [liveSession, setLiveSession] = useState(session);
   const [selectedSeat, setSelectedSeat] = useState(null);
   const [showEndForm, setShowEndForm] = useState(false);
+  const [showEditSettings, setShowEditSettings] = useState(false);
   const [viewMode, setViewMode] = useState('layout'); // 'layout', 'grid', or 'submissions'
   
   // WebRTC States for Single View
@@ -310,7 +312,10 @@ const LabSessionView = ({ session, onBack, onEndSession, user }) => {
         <div>
           <h2 style={{ margin: 0 }}>{liveSession?.title || 'Lab Session'}</h2>
           <p style={{ color: 'var(--text-secondary)', margin: '0.25rem 0 0' }}>
-            {liveSession?.subject || 'Unknown'} • Session ID: {session?.sessionId?.slice(-6) || 'N/A'}
+            {liveSession?.subject || 'Unknown'} • Year {liveSession?.year} • Sem {liveSession?.semester} • Div {liveSession?.division} • Sec {liveSession?.section}
+          </p>
+          <p style={{ color: 'var(--text-secondary)', margin: '0.25rem 0 0', fontSize: '0.85rem' }}>
+            Session ID: {session?.sessionId?.slice(-6) || 'N/A'}
           </p>
         </div>
         <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
@@ -329,6 +334,12 @@ const LabSessionView = ({ session, onBack, onEndSession, user }) => {
             style={{ minWidth: '150px' }}
           >
             {viewMode === 'layout' ? 'View All Screens' : 'Back to Layout'}
+          </button>
+          <button 
+            className="btn btn-outline" 
+            onClick={() => setShowEditSettings(true)}
+          >
+            Edit Settings
           </button>
           <button className="btn btn-outline" onClick={onBack}>← Dashboard</button>
           <button 
@@ -538,6 +549,18 @@ const LabSessionView = ({ session, onBack, onEndSession, user }) => {
             }}
           />
         </div>
+      )}
+
+      {/* Edit Session Settings */}
+      {showEditSettings && (
+        <EditSessionSettings
+          session={liveSession}
+          onBack={() => setShowEditSettings(false)}
+          onUpdate={(updatedSession) => {
+            setLiveSession(updatedSession);
+            setShowEditSettings(false);
+          }}
+        />
       )}
     </div>
   );

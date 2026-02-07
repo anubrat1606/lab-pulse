@@ -178,8 +178,15 @@ const StudentLabView = ({ session, user, seatNumber, onSwitchSeat, onLeave }) =>
     const unsubSeats = subscribeToSeats(session.sessionId, (updatedSeats) => {
       setSeats(updatedSeats);
       
-      // Track task submission statuses for the current student's seat
+      // Validate that the student is still in their claimed seat
       const mySeat = updatedSeats[seatNumber];
+      if (!mySeat || mySeat.studentId !== user.sapId) {
+        alert('⚠️ Security Alert: Your seat has been taken or you have been removed from this session.');
+        onLeave();
+        return;
+      }
+      
+      // Track task submission statuses for the current student's seat
       if (mySeat && mySeat.taskSubmissions) {
         const statuses = {};
         Object.keys(mySeat.taskSubmissions).forEach(taskId => {
@@ -568,8 +575,10 @@ const StudentLabView = ({ session, user, seatNumber, onSwitchSeat, onLeave }) =>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
           <div>
             <h2 style={{ margin: 0 }}>{liveSession.title}</h2>
-            <p style={{ color: 'var(--text-secondary)', margin: '0.25rem 0' }}>{liveSession.subject}</p>
-            <p style={{ color: 'var(--maroon-light)', margin: 0 }}>
+            <p style={{ color: 'var(--text-secondary)', margin: '0.25rem 0' }}>
+              {liveSession.subject} • Year {liveSession.year} • Sem {liveSession.semester} • Div {liveSession.division} • Sec {liveSession.section}
+            </p>
+            <p style={{ color: 'var(--maroon-light)', margin: 0, fontSize: '0.9rem' }}>
               Seat #{seatNumber} • {mySubmissions.length}/{liveSession.assignmentCount} submitted
             </p>
           </div>
