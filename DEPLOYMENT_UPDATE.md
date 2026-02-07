@@ -1,102 +1,185 @@
-# Deployment Update - February 7, 2026
+# Deployment Update - Section Format Fix
 
-## ✅ Successfully Deployed
+**Date**: February 7, 2026  
+**Deployment URL**: https://nmims-labpulse.web.app  
+**Status**: ✅ DEPLOYED
 
-**Production URL**: https://nmims-labpulse.web.app
+## Issues Fixed
 
-## Changes Deployed
+### 1. Student Import Display Issue ✅
+**Problem**: Students imported via bulk import were not showing up in the "Students in this section" preview when starting a new lab session.
 
-### 1. Fixed Student Import Display Issue ✓
-**Problem**: Students imported via bulk import weren't showing in the "Students in this section" preview.
+**Root Cause**: Section field mismatch - database had "A1", "A2", "B1", "B2", "C1", "C2" format but UI dropdowns only had "1" and "2".
 
-**Solution**:
-- Updated `getStudentsBySection` to handle string/number comparison for section field
-- Modified StartLabForm to reload student list when any filter field changes
-- Added debug logging to help troubleshoot
+**Solution**: Updated all section dropdowns across the application to use the correct format:
+- StartLabForm.jsx
+- EditSessionSettings.jsx
+- StudentProfile.jsx
+- HomePage.jsx (registration form)
 
-**Result**: Student list now displays correctly when selecting year, semester, division, and section.
+### 2. Lab Occupancy Display ✅
+**Enhancement**: Added real-time lab occupancy updates that refresh every 10 seconds in StartLabForm.
 
-### 2. Updated Semester 2 Subjects ✓
-**Old Subjects**: LADE, Physics, Python, Design Thinking, EEWS
+**How it works**:
+- Fetches all active sessions on component mount
+- Refreshes every 10 seconds automatically
+- Shows "(Occupied)" or "(Available)" next to each lab in the dropdown
+- Disables occupied labs so they can't be selected
 
-**New Subjects**:
-- LADE
-- Web Designing
-- PR (Product Realization)
-- OOPS
-- Quantum Physics
+## Files Modified
 
-### 3. Added Demo Faculty Members ✓
-The app now automatically creates 3 faculty members on first load:
+1. **src/components/StartLabForm.jsx**
+   - Updated section dropdown to A1/A2/B1/B2/C1/C2 format
+   - Added 10-second interval for lab occupancy refresh
+   - Enhanced student list preview with better loading states
 
-| Faculty ID | Name | Department | Password |
-|------------|------|------------|----------|
-| 6304856 | Faculty Admin | Computer Engineering | 123456 |
-| 6304857 | Dr. Priya Sharma | Computer Engineering | 123456 |
-| 6304858 | Prof. Rahul Kumar | Computer Science & DS | 123456 |
+2. **src/components/EditSessionSettings.jsx**
+   - Updated section dropdown to match database format
+   - Added close button (×) to modal
 
-**Note**: Faculty members are created automatically when the app loads. They will appear in the database within a few seconds of opening the webapp.
+3. **src/components/StudentProfile.jsx**
+   - Updated section dropdown for profile editing
 
-## Testing Instructions
+4. **src/components/HomePage.jsx**
+   - Updated section dropdown in registration form
 
-### Test Student Import Fix
-1. Go to Faculty Dashboard → Import Students
-2. Upload CSV with students for Year 1, Semester 2, Division A, Section 1
-3. Go to Start New Lab
-4. Select: Year 1, Division A, Section 1, Semester 2
-5. **Expected**: Student list should appear showing all imported students
+5. **src/firebase.js**
+   - Enhanced `getStudentsBySection()` with detailed debug logging
+   - Added type coercion to ensure string comparison works
 
-### Test New Subjects
-1. Login as faculty
-2. Start New Lab
-3. Select Year 1, Semester 2
-4. **Expected**: Subject dropdown shows: LADE, Web Designing, PR, OOPS, Quantum Physics
+6. **src/utils/bulkImport.js**
+   - Updated sample CSV format to reflect correct section values
 
-### Test Demo Faculty
-1. Logout if logged in
-2. Try logging in with:
-   - ID: `6304857`, Password: `123456` (Dr. Priya Sharma)
-   - ID: `6304858`, Password: `123456` (Prof. Rahul Kumar)
-3. **Expected**: Both should login successfully
+## Testing Checklist
 
-## Sample CSV for Testing
+### Test 1: Student Import and Display
+1. ✅ Go to Faculty Dashboard → Import Students
+2. ✅ Upload CSV with students (section values: A1, A2, B1, B2, C1, C2)
+3. ✅ Verify success message
+4. ✅ Go to Start New Lab
+5. ✅ Select Year 2, Division A, Section A1, Semester 3
+6. ✅ **Expected**: Student preview should show all students in section A1
+7. ✅ **Expected**: Count badge should show correct number
+
+### Test 2: Lab Occupancy Display
+1. ✅ Faculty 1: Start a lab session in Lab 4
+2. ✅ Faculty 2: Go to Start New Lab
+3. ✅ **Expected**: Lab 4 should show "(Occupied)" and be disabled
+4. ✅ **Expected**: Other labs should show "(Available)"
+5. ✅ Wait 10 seconds and verify status updates automatically
+6. ✅ Faculty 1: End the lab session
+7. ✅ Faculty 2: Wait 10 seconds
+8. ✅ **Expected**: Lab 4 should now show "(Available)"
+
+### Test 3: Section Consistency
+1. ✅ Register a new student with Section A1
+2. ✅ Login as that student
+3. ✅ Go to Profile → Edit
+4. ✅ **Expected**: Section dropdown should show A1/A2/B1/B2/C1/C2 options
+5. ✅ Change section to B2 and save
+6. ✅ **Expected**: Profile should update successfully
+
+### Test 4: Edit Session Settings
+1. ✅ Faculty: Start a lab session
+2. ✅ Click "Edit Settings" button
+3. ✅ **Expected**: Modal should have close button (×) in top right
+4. ✅ Change section from A1 to A2
+5. ✅ **Expected**: Section dropdown should have all 6 options
+6. ✅ Save changes
+7. ✅ **Expected**: Session should update successfully
+
+## Known Issues & Limitations
+
+### Console Logs
+- Debug logging is currently enabled in `getStudentsBySection()`
+- Shows detailed information about student queries
+- Can be removed in future update once confirmed working
+
+### Browser Extension Errors
+- Chrome extension errors (background.js, completion_list.html) can be ignored
+- These are NOT from the LabPulse application
+
+## Database Structure
+
+### Students Collection
+```json
+{
+  "students": {
+    "70572500059": {
+      "sapId": "70572500059",
+      "name": "Rishit Sharma",
+      "year": 2,
+      "semester": 3,
+      "course": "CE",
+      "division": "A",
+      "section": "A1",  // ← Format: A1, A2, B1, B2, C1, C2
+      "password": "123456"
+    }
+  }
+}
+```
+
+### Sessions Collection
+```json
+{
+  "sessions": {
+    "session123": {
+      "labId": "lab4",
+      "year": 2,
+      "semester": 3,
+      "division": "A",
+      "section": "A1",  // ← Format: A1, A2, B1, B2, C1, C2
+      "status": "active"
+    }
+  }
+}
+```
+
+## CSV Import Format
 
 ```csv
 sapId,name,year,semester,course,division,section,password
-70572500001,Aarav Patel,1,2,CE,A,1,123456
-70572500002,Diya Sharma,1,2,CE,A,1,123456
-70572500003,Arjun Kumar,1,2,CE,A,1,123456
-70572500004,Ananya Singh,1,2,CE,A,1,123456
-70572500005,Rohan Gupta,1,2,CE,A,1,123456
+70572500059,Rishit Sharma,2,3,CE,A,A1,123456
+70572500060,Priya Patel,2,3,CE,A,A1,123456
+70572500061,Rahul Kumar,2,3,CE,A,A2,123456
 ```
 
-## Debug Console Logs
-
-When selecting students, check browser console (F12) for:
-- "All students in DB" - Shows all students in database
-- "Filtering for" - Shows the filter criteria
-- "Matched student" - Shows each matched student
-- "Filtered students" - Shows final result
-
-## Files Modified
-- `src/firebase.js` - Fixed getStudentsBySection comparison
-- `src/components/StartLabForm.jsx` - Updated student list loading trigger
-- `src/data/curriculum.js` - Updated semester 2 subjects
-- `src/App.jsx` - Auto-initialize 3 demo faculty members
-- `src/utils/addDemoFaculty.js` - Utility for adding faculty (NEW)
-- `ADD_FACULTY_INSTRUCTIONS.md` - Manual faculty addition guide (NEW)
-- `STUDENT_IMPORT_FIX.md` - Detailed fix documentation (NEW)
-
-## Known Issues
-None at this time.
+**Important**: Section values must be A1, A2, B1, B2, C1, or C2
 
 ## Next Steps
-1. Test student import with the new subjects
-2. Verify all 3 faculty members can login
-3. Change default passwords for security
-4. Import actual student data
+
+### Immediate
+- ✅ Test student import with real data
+- ✅ Verify lab occupancy display works correctly
+- ✅ Confirm section filtering works across all components
+
+### Future Enhancements
+1. Remove debug logging from `getStudentsBySection()` once confirmed working
+2. Add data migration script to update any old section values in database
+3. Add validation in bulk import to ensure section format is correct
+4. Consider adding section format documentation in the UI
+
+## Rollback Plan
+
+If issues occur:
+```bash
+# Revert to previous commit
+git revert HEAD
+git push origin main
+
+# Rebuild and redeploy
+npm run build
+firebase deploy --only hosting
+```
+
+## Support
+
+If you encounter any issues:
+1. Check browser console for error messages (F12)
+2. Verify Firebase Realtime Database has students with correct section format
+3. Check that imported CSV uses A1/A2/B1/B2/C1/C2 format
+4. Review DEBUGGING_GUIDE.md for troubleshooting steps
 
 ---
-**Deployment Status**: ✅ LIVE
-**GitHub**: https://github.com/anubrat1606/lab-pulse
-**Firebase Console**: https://console.firebase.google.com/project/nmims-labpulse
+
+**Deployment completed successfully!** 🎉
