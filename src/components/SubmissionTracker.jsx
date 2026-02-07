@@ -1,28 +1,67 @@
 import React, { useState, useEffect } from 'react';
-import { subscribeToSeats } from '../firebase';
+import { ref, onValue, db } from '../firebase';
 
 const SubmissionTracker = ({ session, onBack }) => {
-  const [seats, setSeats] = useState({});
   const [students, setStudents] = useState([]);
+  const [sessionData, setSessionData] = useState(null);
 
   useEffect(() => {
-    const unsubSeats = subscribeToSeats(session.sessionId, (updatedSeats) => {
-      setSeats(updatedSeats);
-      
-      // Extract unique students
-      const studentList = Object.entries(updatedSeats)
-        .filter(([_, seat]) => seat.studentId)
-        .map(([seatNum, seat]) => ({
-          seatNumber: seatNum,
-          studentId: seat.studentId,
-          studentName: seat.studentName,
-          taskSubmissions: seat.taskSubmissions || {}
-        }));
-      
-      setStudents(studentList);
+    // Subscribe to session data to get both assigned students and seats
+    const sessionRef = ref(db, `sessions/${session.sessionId}`);
+    const unsubscribe = onValue(sessionRef, (snapshot) => {
+      if (snapshot.exists()) {
+        const data = snapshot.val();
+        setSessionData(data);
+        
+        const seats = data.seats || {};
+        const assignedStudents = data.assignedStudents || {};
+        
+        // Build student list from assignedStudents (or seats for old sessions)
+        let studentList = [];
+        
+        if (Object.keys(assignedStudents).length > 0) {
+          // New session format - use assignedStudents
+          studentList = Object.values(assignedStudents).map(student => {
+            // Find if student occupied a seat
+            let seatNumber = null;
+            let taskSubmissions = {};
+            
+            for (const [seatNum, seatData] of Object.entries(seats)) {
+              if (seatData.studentId === student.sapId) {
+                seatNumber = seatNum;
+                taskSubmissions = seatData.taskSubmissions || {};
+                break;
+              }
+            }
+            
+            return {
+              seatNumber: seatNumber || 'N/A',
+              studentId: student.sapId,
+              studentName: student.name,
+              attendanceStatus: student.attendanceStatus || 'Absent',
+              taskSubmissions: taskSubmissions
+            };
+          });
+        } else {
+          // Old session format - build from seats only
+          studentList = Object.entries(seats)
+            .filter(([_, seat]) => seat.studentId)
+            .map(([seatNum, seat]) => ({
+              seatNumber: seatNum,
+              studentId: seat.studentId,
+              studentName: seat.studentName,
+              attendanceStatus: 'Present',
+              taskSubmissions: seat.taskSubmissions || {}
+            }));
+        }
+        
+        // Sort by student name
+        studentList.sort((a, b) => a.studentName.localeCompare(b.studentName));
+        setStudents(studentList);
+      }
     });
     
-    return () => unsubSeats();
+    return () => unsubscribe();
   }, [session.sessionId]);
 
   const tasks = session.tasks ? Object.values(session.tasks).sort((a, b) => a.taskNumber - b.taskNumber) : [];
@@ -117,24 +156,42 @@ const SubmissionTracker = ({ session, onBack }) => {
                 {students.length === 0 ? (
                   <tr>
                     <td colSpan={tasks.length + 1} style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
-                      No students have joined yet
+                      No students assigned to this session
                     </td>
                   </tr>
                 ) : (
                   students.map(student => (
-                    <tr key={student.studentId} style={{ borderBottom: '1px solid var(--border-color)' }}>
+                    <tr key={student.studentId} style={{ 
+                      borderBottom: '1px solid var(--border-color)',
+                      background: student.attendanceStatus === 'Absent' ? 'rgba(244, 67, 54, 0.05)' : 'transparent'
+                    }}>
                       <td style={{ 
                         padding: '1rem', 
                         fontWeight: '600',
                         fontSize: '1rem',
                         position: 'sticky',
                         left: 0,
-                        background: 'var(--bg)',
+                        background: student.attendanceStatus === 'Absent' ? 'rgba(244, 67, 54, 0.05)' : 'var(--bg)',
                         zIndex: 1
                       }}>
                         {student.studentName}
                         <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '0.25rem' }}>
-                          Seat #{student.seatNumber} • {student.studentId}
+                          {student.seatNumber !== 'N/A' ? `Seat #${student.seatNumber}` : 'No Seat'} • {student.studentId}
+                        </div>
+                        <div style={{ marginTop: '0.25rem' }}>
+                          <span style={{
+                            fontSize: '0.75rem',
+                            padding: '0.15rem 0.5rem',
+                            borderRadius: '8px',
+                            background: student.attendanceStatus === 'Present' ? 'var(--success-bg)' : 
+                                       student.attendanceStatus === 'Late' ? 'var(--warning-bg)' : 
+                                       'var(--error-bg)',
+                            color: student.attendanceStatus === 'Present' ? 'var(--success)' : 
+                                  student.attendanceStatus === 'Late' ? 'var(--warning)' : 
+                                  'var(--error)'
+                          }}>
+                            {student.attendanceStatus}
+                          </span>
                         </div>
                       </td>
                       {tasks.map(task => {
@@ -199,28 +256,69 @@ const SubmissionTracker = ({ session, onBack }) => {
             borderRadius: '8px',
             display: 'flex',
             gap: '2rem',
+            flexWrap: 'wrap',
             fontSize: '0.875rem'
           }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <span style={{
-                display: 'inline-block',
-                width: '20px',
-                height: '20px',
-                background: 'var(--success-bg)',
-                borderRadius: '4px'
-              }}></span>
-              <span>Submitted (Click to view)</span>
+            <div>
+              <strong style={{ marginBottom: '0.5rem', display: 'block' }}>Submission Status:</strong>
+              <div style={{ display: 'flex', gap: '1rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <span style={{
+                    display: 'inline-block',
+                    width: '20px',
+                    height: '20px',
+                    background: 'var(--success-bg)',
+                    borderRadius: '4px'
+                  }}></span>
+                  <span>Submitted (Click to view)</span>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <span style={{
+                    display: 'inline-block',
+                    width: '20px',
+                    height: '20px',
+                    background: 'var(--bg-light)',
+                    border: '1px solid var(--border-color)',
+                    borderRadius: '4px'
+                  }}></span>
+                  <span>Not Submitted</span>
+                </div>
+              </div>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <span style={{
-                display: 'inline-block',
-                width: '20px',
-                height: '20px',
-                background: 'var(--bg-light)',
-                border: '1px solid var(--border-color)',
-                borderRadius: '4px'
-              }}></span>
-              <span>Not Submitted</span>
+            <div>
+              <strong style={{ marginBottom: '0.5rem', display: 'block' }}>Attendance Status:</strong>
+              <div style={{ display: 'flex', gap: '1rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <span style={{
+                    display: 'inline-block',
+                    width: '20px',
+                    height: '20px',
+                    background: 'var(--success-bg)',
+                    borderRadius: '4px'
+                  }}></span>
+                  <span>Present</span>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <span style={{
+                    display: 'inline-block',
+                    width: '20px',
+                    height: '20px',
+                    background: 'var(--warning-bg)',
+                    borderRadius: '4px'
+                  }}></span>
+                  <span>Late</span>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <span style={{
+                    display: 'inline-block',
+                    width: '20px',
+                    height: '20px',
+                    background: 'var(--error-bg)',
+                    borderRadius: '4px'
+                  }}></span>
+                  <span>Absent</span>
+                </div>
+              </div>
             </div>
           </div>
         )}
