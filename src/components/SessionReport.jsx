@@ -132,12 +132,12 @@ const SessionReport = ({ session, onBack }) => {
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead>
               <tr style={{ borderBottom: '2px solid var(--bg-dark)' }}>
-                <th style={{ padding: '1rem', textAlign: 'left', fontWeight: '600' }}>Seat</th>
                 <th style={{ padding: '1rem', textAlign: 'left', fontWeight: '600' }}>SAP ID</th>
                 <th style={{ padding: '1rem', textAlign: 'left', fontWeight: '600' }}>Student Name</th>
+                <th style={{ padding: '1rem', textAlign: 'center', fontWeight: '600' }}>Attendance</th>
+                <th style={{ padding: '1rem', textAlign: 'center', fontWeight: '600' }}>Seat</th>
                 <th style={{ padding: '1rem', textAlign: 'center', fontWeight: '600' }}>Submissions</th>
                 <th style={{ padding: '1rem', textAlign: 'center', fontWeight: '600' }}>Marks</th>
-                <th style={{ padding: '1rem', textAlign: 'center', fontWeight: '600' }}>Status</th>
               </tr>
             </thead>
             <tbody>
@@ -150,9 +150,27 @@ const SessionReport = ({ session, onBack }) => {
                       background: idx % 2 === 0 ? 'transparent' : 'rgba(0,0,0,0.1)'
                     }}
                   >
-                    <td style={{ padding: '1rem' }}>#{student?.seatNumber || idx + 1}</td>
                     <td style={{ padding: '1rem' }}>{student?.sapId || 'N/A'}</td>
                     <td style={{ padding: '1rem' }}>{student?.studentName || 'N/A'}</td>
+                    <td style={{ padding: '1rem', textAlign: 'center' }}>
+                      <span style={{
+                        background: student?.attendanceStatus === 'Present' ? 'var(--success-bg)' : 
+                                   student?.attendanceStatus === 'Late' ? 'var(--warning-bg)' : 
+                                   'var(--error-bg)',
+                        color: student?.attendanceStatus === 'Present' ? 'var(--success)' : 
+                              student?.attendanceStatus === 'Late' ? 'var(--warning)' : 
+                              'var(--error)',
+                        padding: '0.25rem 0.75rem',
+                        borderRadius: '12px',
+                        fontSize: '0.75rem',
+                        fontWeight: '600'
+                      }}>
+                        {student?.attendanceStatus || 'Absent'}
+                      </span>
+                    </td>
+                    <td style={{ padding: '1rem', textAlign: 'center' }}>
+                      {student?.seatNumber !== 'N/A' ? `#${student?.seatNumber}` : 'N/A'}
+                    </td>
                     <td style={{ padding: '1rem', textAlign: 'center' }}>
                       <span style={{
                         background: 'var(--bg-dark)',
@@ -171,17 +189,6 @@ const SessionReport = ({ session, onBack }) => {
                         borderRadius: '4px'
                       }}>
                         {student?.marks || 0}
-                      </span>
-                    </td>
-                    <td style={{ padding: '1rem', textAlign: 'center' }}>
-                      <span style={{
-                        background: student?.status === 'submitted' ? 'var(--success)' : 'var(--warning)',
-                        color: 'white',
-                        padding: '0.25rem 0.75rem',
-                        borderRadius: '12px',
-                        fontSize: '0.75rem'
-                      }}>
-                        {student?.status?.toUpperCase() || 'UNKNOWN'}
                       </span>
                     </td>
                   </tr>

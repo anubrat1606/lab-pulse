@@ -1,19 +1,28 @@
 import React, { useState, useEffect } from 'react';
-import { getAttendanceForSession, exportAttendanceCSV, subscribeToSession, ref, onValue, db } from '../firebase';
+import { exportAttendanceCSV, ref, onValue, db, markStudentAbsent } from '../firebase';
 
 const AttendanceView = ({ sessionId, onBack }) => {
-  const [attendance, setAttendance] = useState([]);
+  const [assignedStudents, setAssignedStudents] = useState([]);
+  const [sessionData, setSessionData] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Subscribe to real-time attendance updates
-    const attendanceRef = ref(db, `attendance/${sessionId}`);
-    const unsubscribe = onValue(attendanceRef, (snapshot) => {
+    // Subscribe to session data to get assigned students
+    const sessionRef = ref(db, `sessions/${sessionId}`);
+    const unsubscribe = onValue(sessionRef, (snapshot) => {
       if (snapshot.exists()) {
-        const data = Object.values(snapshot.val());
-        setAttendance(data);
+        const data = snapshot.val();
+        setSessionData(data);
+        
+        // Convert assignedStudents object to array
+        if (data.assignedStudents) {
+          const studentsArray = Object.values(data.assignedStudents);
+          setAssignedStudents(studentsArray);
+        } else {
+          setAssignedStudents([]);
+        }
       } else {
-        setAttendance([]);
+        setAssignedStudents([]);
       }
       setLoading(false);
     });
@@ -21,9 +30,32 @@ const AttendanceView = ({ sessionId, onBack }) => {
     return () => unsubscribe();
   }, [sessionId]);
 
+  const handleMarkAbsent = async (studentId) => {
+    if (window.confirm('Mark this student as absent? This will remove their attendance record.')) {
+      try {
+        await markStudentAbsent(sessionId, studentId);
+      } catch (err) {
+        alert('Failed to mark absent: ' + err.message);
+      }
+    }
+  };
+
   const handleExport = () => {
-    const csv = exportAttendanceCSV(attendance);
-    const blob = new Blob([csv], { type: 'text/csv' });
+    // Create CSV with all assigned students
+    const headers = ['SAP ID', 'Name', 'Join Time', 'Leave Time', 'Status'];
+    const rows = assignedStudents.map(student => [
+      student.sapId,
+      student.name,
+      student.joinTime ? new Date(student.joinTime).toLocaleString() : 'N/A',
+      student.leaveTime ? new Date(student.leaveTime).toLocaleString() : (student.joinTime ? 'In session' : 'N/A'),
+      student.attendanceStatus
+    ]);
+    
+    const csvContent = [headers, ...rows]
+      .map(row => row.map(cell => `"${cell}"`).join(','))
+      .join('\n');
+    
+    const blob = new Blob([csvContent], { type: 'text/csv' });
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -36,12 +68,21 @@ const AttendanceView = ({ sessionId, onBack }) => {
     return <div className="card">Loading attendance...</div>;
   }
 
+  const presentCount = assignedStudents.filter(s => s.attendanceStatus === 'Present').length;
+  const lateCount = assignedStudents.filter(s => s.attendanceStatus === 'Late').length;
+  const absentCount = assignedStudents.filter(s => s.attendanceStatus === 'Absent').length;
+
   return (
-    <div className="card fade-in" style={{ width: '100%', maxWidth: '900px' }}>
+    <div className="card fade-in" style={{ width: '100%', maxWidth: '1000px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-        <div className="card-header" style={{ margin: 0 }}>Attendance Report</div>
+        <div>
+          <div className="card-header" style={{ margin: 0 }}>Attendance Report</div>
+          <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', margin: '0.25rem 0 0' }}>
+            {sessionData?.title || 'Lab Session'}
+          </p>
+        </div>
         <div style={{ display: 'flex', gap: '1rem' }}>
-          <button className="btn btn-primary" onClick={handleExport} disabled={attendance.length === 0}>
+          <button className="btn btn-primary" onClick={handleExport} disabled={assignedStudents.length === 0}>
             Export CSV
           </button>
           <button className="btn btn-outline" onClick={onBack}>
@@ -50,8 +91,8 @@ const AttendanceView = ({ sessionId, onBack }) => {
         </div>
       </div>
 
-      {attendance.length === 0 ? (
-        <p style={{ color: 'var(--text-secondary)' }}>No attendance records yet</p>
+      {assignedStudents.length === 0 ? (
+        <p style={{ color: 'var(--text-secondary)' }}>No students assigned to this session</p>
       ) : (
         <div style={{ overflowX: 'auto' }}>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
@@ -62,18 +103,19 @@ const AttendanceView = ({ sessionId, onBack }) => {
                 <th style={{ padding: '1rem', textAlign: 'left' }}>Join Time</th>
                 <th style={{ padding: '1rem', textAlign: 'left' }}>Leave Time</th>
                 <th style={{ padding: '1rem', textAlign: 'center' }}>Status</th>
+                <th style={{ padding: '1rem', textAlign: 'center' }}>Actions</th>
               </tr>
             </thead>
             <tbody>
-              {attendance.map((record, idx) => (
-                <tr key={record.studentId} style={{ borderBottom: '1px solid var(--border-color)' }}>
-                  <td style={{ padding: '1rem' }}>{record.sapId}</td>
-                  <td style={{ padding: '1rem' }}>{record.name}</td>
+              {assignedStudents.map((student) => (
+                <tr key={student.sapId} style={{ borderBottom: '1px solid var(--border-color)' }}>
+                  <td style={{ padding: '1rem' }}>{student.sapId}</td>
+                  <td style={{ padding: '1rem' }}>{student.name}</td>
                   <td style={{ padding: '1rem', fontSize: '0.9rem' }}>
-                    {new Date(record.joinTime).toLocaleString()}
+                    {student.joinTime ? new Date(student.joinTime).toLocaleString() : 'N/A'}
                   </td>
                   <td style={{ padding: '1rem', fontSize: '0.9rem' }}>
-                    {record.leaveTime ? new Date(record.leaveTime).toLocaleString() : 'In session'}
+                    {student.leaveTime ? new Date(student.leaveTime).toLocaleString() : (student.joinTime ? 'In session' : 'N/A')}
                   </td>
                   <td style={{ padding: '1rem', textAlign: 'center' }}>
                     <span style={{
@@ -81,11 +123,31 @@ const AttendanceView = ({ sessionId, onBack }) => {
                       borderRadius: '12px',
                       fontSize: '0.85rem',
                       fontWeight: '600',
-                      background: record.status === 'Present' ? 'var(--success-bg)' : 'var(--warning-bg)',
-                      color: record.status === 'Present' ? 'var(--success)' : 'var(--warning)'
+                      background: student.attendanceStatus === 'Present' ? 'var(--success-bg)' : 
+                                 student.attendanceStatus === 'Late' ? 'var(--warning-bg)' : 
+                                 'var(--error-bg)',
+                      color: student.attendanceStatus === 'Present' ? 'var(--success)' : 
+                            student.attendanceStatus === 'Late' ? 'var(--warning)' : 
+                            'var(--error)'
                     }}>
-                      {record.status}
+                      {student.attendanceStatus}
                     </span>
+                  </td>
+                  <td style={{ padding: '1rem', textAlign: 'center' }}>
+                    {student.attendanceStatus !== 'Absent' && (
+                      <button
+                        className="btn btn-outline"
+                        onClick={() => handleMarkAbsent(student.sapId)}
+                        style={{ 
+                          padding: '0.25rem 0.75rem', 
+                          fontSize: '0.85rem',
+                          borderColor: 'var(--error)',
+                          color: 'var(--error)'
+                        }}
+                      >
+                        Mark Absent
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -95,24 +157,30 @@ const AttendanceView = ({ sessionId, onBack }) => {
       )}
 
       <div style={{ marginTop: '1.5rem', padding: '1rem', background: 'var(--bg-light)', borderRadius: '8px' }}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1rem', textAlign: 'center' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '1rem', textAlign: 'center' }}>
           <div>
             <div style={{ fontSize: '2rem', fontWeight: '700', color: 'var(--maroon)' }}>
-              {attendance.length}
+              {assignedStudents.length}
             </div>
-            <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Total Students</div>
+            <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Total Assigned</div>
           </div>
           <div>
             <div style={{ fontSize: '2rem', fontWeight: '700', color: 'var(--success)' }}>
-              {attendance.filter(r => r.status === 'Present').length}
+              {presentCount}
             </div>
             <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>On Time</div>
           </div>
           <div>
             <div style={{ fontSize: '2rem', fontWeight: '700', color: 'var(--warning)' }}>
-              {attendance.filter(r => r.status === 'Late').length}
+              {lateCount}
             </div>
             <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Late</div>
+          </div>
+          <div>
+            <div style={{ fontSize: '2rem', fontWeight: '700', color: 'var(--error)' }}>
+              {absentCount}
+            </div>
+            <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Absent</div>
           </div>
         </div>
       </div>

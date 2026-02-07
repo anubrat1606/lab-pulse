@@ -128,12 +128,40 @@ export const createSession = async (sessionData) => {
     const sessionRef = push(ref(db, 'sessions'));
     const sessionId = sessionRef.key;
 
+    // Fetch assigned students for this section
+    let assignedStudents = [];
+    try {
+        assignedStudents = await getStudentsBySection(
+            sessionData.year,
+            sessionData.semester,
+            sessionData.division,
+            sessionData.section
+        );
+    } catch (err) {
+        console.error('Error fetching students for session:', err);
+    }
+
+    // Create assigned students object with default attendance status
+    const assignedStudentsObj = {};
+    assignedStudents.forEach(student => {
+        assignedStudentsObj[student.sapId] = {
+            sapId: student.sapId,
+            name: student.name,
+            attendanceStatus: 'Absent', // Default to absent
+            joinTime: null,
+            leaveTime: null,
+            marks: 0,
+            submissions: 0
+        };
+    });
+
     await set(sessionRef, {
         ...sessionData,
         sessionId,
         status: 'active',
         createdAt: Date.now(),
-        seats: {}
+        seats: {},
+        assignedStudents: assignedStudentsObj
     });
 
     // Set active session for the lab
@@ -501,21 +529,40 @@ export const getSessionReport = async (sessionId) => {
     const session = await getSession(sessionId);
     if (!session) return null;
 
+    const assignedStudents = session.assignedStudents || {};
     const seats = session.seats || {};
     const reportData = [];
 
-    Object.entries(seats).forEach(([seatNum, seatData]) => {
-        if (seatData.studentId) {
-            reportData.push({
-                seatNumber: seatNum,
-                sapId: seatData.studentId,
-                studentName: seatData.studentName,
-                submissions: Object.keys(seatData.submissions || {}).length,
-                marks: seatData.marks || 0,
-                status: seatData.status
-            });
+    // Include all assigned students (not just those who joined)
+    Object.entries(assignedStudents).forEach(([sapId, studentData]) => {
+        // Find if student occupied a seat
+        let seatNumber = null;
+        let submissions = 0;
+        let status = studentData.attendanceStatus || 'Absent';
+        
+        // Check if student occupied a seat
+        for (const [seatNum, seatData] of Object.entries(seats)) {
+            if (seatData.studentId === sapId) {
+                seatNumber = seatNum;
+                submissions = Object.keys(seatData.submissions || {}).length;
+                status = seatData.status || status;
+                break;
+            }
         }
+
+        reportData.push({
+            seatNumber: seatNumber || 'N/A',
+            sapId: sapId,
+            studentName: studentData.name,
+            submissions: submissions,
+            marks: studentData.marks || 0,
+            status: status,
+            attendanceStatus: studentData.attendanceStatus || 'Absent'
+        });
     });
+
+    // Sort by SAP ID
+    reportData.sort((a, b) => a.sapId.localeCompare(b.sapId));
 
     return {
         sessionId: session.sessionId,
@@ -525,6 +572,7 @@ export const getSessionReport = async (sessionId) => {
         year: session.year,
         division: session.division,
         semester: session.semester,
+        section: session.section,
         labId: session.labId,
         createdAt: session.createdAt,
         endedAt: session.endedAt,
@@ -535,14 +583,14 @@ export const getSessionReport = async (sessionId) => {
 export const generateCSV = (reportData) => {
     if (!reportData || reportData.students.length === 0) return '';
 
-    const headers = ['Seat Number', 'SAP ID', 'Student Name', 'Submissions', 'Marks', 'Status'];
+    const headers = ['SAP ID', 'Student Name', 'Attendance', 'Seat Number', 'Submissions', 'Marks'];
     const rows = reportData.students.map(student => [
-        student.seatNumber,
         student.sapId,
         student.studentName,
+        student.attendanceStatus || 'Absent',
+        student.seatNumber || 'N/A',
         student.submissions,
-        student.marks,
-        student.status
+        student.marks
     ]);
 
     const csvContent = [
@@ -624,12 +672,36 @@ export const markAttendance = async (sessionId, studentId, studentData, sessionS
     };
     
     await set(ref(db, `attendance/${sessionId}/${studentId}`), attendanceRecord);
+    
+    // Also update the assignedStudents object in the session
+    await update(ref(db, `sessions/${sessionId}/assignedStudents/${studentId}`), {
+        attendanceStatus: status,
+        joinTime
+    });
+    
     return attendanceRecord;
 };
 
 export const updateLeaveTime = async (sessionId, studentId) => {
     const leaveTime = Date.now();
     await update(ref(db, `attendance/${sessionId}/${studentId}`), { leaveTime });
+    
+    // Also update in assignedStudents
+    await update(ref(db, `sessions/${sessionId}/assignedStudents/${studentId}`), {
+        leaveTime
+    });
+};
+
+export const markStudentAbsent = async (sessionId, studentId) => {
+    // Update in assignedStudents
+    await update(ref(db, `sessions/${sessionId}/assignedStudents/${studentId}`), {
+        attendanceStatus: 'Absent',
+        joinTime: null,
+        leaveTime: null
+    });
+    
+    // Remove from attendance if exists
+    await remove(ref(db, `attendance/${sessionId}/${studentId}`));
 };
 
 export const getAttendanceForSession = async (sessionId) => {
