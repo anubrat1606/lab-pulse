@@ -13,3 +13,69 @@
 .seat-node.working {
   animation: pulse 2s infinite;
 }
+
+/* ============================================
+   HOMEPAGE MOBILE RESPONSIVE STYLES
+   ============================================ */
+
+/* Tablet and below (768px) */
+@media (max-width: 768px) {
+  /* Hide left panel on mobile, show only form */
+  .home-container {
+    flex-direction: column;
+  }
+
+  /* Make left panel smaller or hide completely */
+  .home-left-panel {
+    display: none !important;
+  }
+
+  /* Full width form on mobile */
+  .home-right-panel {
+    flex: 1;
+    width: 100%;
+    padding: 1rem !important;
+  }
+
+  .home-form-card {
+    padding: 1.5rem !important;
+    max-width: 100% !important;
+  }
+
+  .home-form-title {
+    font-size: 1.5rem !important;
+  }
+
+  .home-form-subtitle {
+    font-size: 0.9rem !important;
+  }
+
+  /* Grid adjustments for form fields */
+  .home-form-grid {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* Mobile phones (480px and below) */
+@media (max-width: 480px) {
+  .home-right-panel {
+    padding: 0.5rem !important;
+  }
+
+  .home-form-card {
+    padding: 1rem !important;
+    border-radius: 12px !important;
+  }
+
+  .home-form-title {
+    font-size: 1.25rem !important;
+  }
+
+  .home-brand-title {
+    font-size: 2rem !important;
+  }
+
+  .home-nmims-logo {
+    height: 60px !important;
+  }
+}

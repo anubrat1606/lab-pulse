@@ -443,3 +443,234 @@ body {
 .mt-2 { margin-top: 1rem; }
 .mb-1 { margin-bottom: 0.5rem; }
 .mb-2 { margin-bottom: 1rem; }
+
+/* ============================================
+   MOBILE RESPONSIVE STYLES
+   ============================================ */
+
+/* Tablet and below (768px) */
+@media (max-width: 768px) {
+  /* Header adjustments */
+  .header {
+    padding: 1rem;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .header-title {
+    font-size: 1.25rem;
+    letter-spacing: 2px;
+  }
+
+  /* Container adjustments */
+  .lab-container {
+    padding: 1rem;
+    min-height: calc(100vh - 70px);
+  }
+
+  /* Button adjustments */
+  .btn {
+    padding: 0.625rem 1rem;
+    font-size: 0.9rem;
+  }
+
+  /* Card adjustments */
+  .card {
+    padding: 1rem;
+    border-radius: 8px;
+  }
+
+  .card-header {
+    font-size: 1.1rem;
+  }
+
+  /* Form adjustments */
+  .form-input, .form-select {
+    padding: 0.625rem 0.875rem;
+    font-size: 0.9rem;
+  }
+
+  /* Stats grid - single column on mobile */
+  .dashboard-grid {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+
+  /* Lab selector - stack vertically on small screens */
+  .lab-selector {
+    flex-direction: column;
+    gap: 0.5rem;
+    width: 100%;
+  }
+
+  .lab-btn {
+    width: 100%;
+    padding: 0.625rem 1rem;
+    font-size: 0.85rem;
+  }
+
+  /* Lab layout adjustments */
+  .lab-layout {
+    padding: 1rem;
+    padding-bottom: 4rem;
+    overflow-x: auto;
+  }
+
+  /* Seat nodes - slightly smaller on mobile */
+  .seat-node {
+    width: 35px;
+    height: 35px;
+    font-size: 0.65rem;
+  }
+
+  /* Faculty table */
+  .faculty-table {
+    width: 150px;
+    height: 35px;
+    font-size: 0.65rem;
+    bottom: -2.5rem;
+  }
+
+  /* Stat cards */
+  .stat-card {
+    padding: 1rem;
+  }
+
+  .stat-value {
+    font-size: 2rem;
+  }
+
+  .stat-label {
+    font-size: 0.8rem;
+  }
+
+  /* Session items */
+  .session-item {
+    padding: 1rem;
+  }
+}
+
+/* Mobile phones (480px and below) */
+@media (max-width: 480px) {
+  /* Header */
+  .header {
+    padding: 0.75rem;
+  }
+
+  .header-title {
+    font-size: 1rem;
+    letter-spacing: 1.5px;
+  }
+
+  /* Container */
+  .lab-container {
+    padding: 0.75rem;
+  }
+
+  /* Buttons */
+  .btn {
+    padding: 0.5rem 0.875rem;
+    font-size: 0.85rem;
+  }
+
+  /* Cards */
+  .card {
+    padding: 0.875rem;
+  }
+
+  .card-header {
+    font-size: 1rem;
+  }
+
+  /* Forms */
+  .form-input, .form-select {
+    padding: 0.5rem 0.75rem;
+    font-size: 0.85rem;
+  }
+
+  .form-label {
+    font-size: 0.8rem;
+  }
+
+  /* Lab selector */
+  .lab-btn {
+    padding: 0.5rem 0.875rem;
+    font-size: 0.8rem;
+    letter-spacing: 0.5px;
+  }
+
+  /* Lab layout */
+  .lab-layout {
+    padding: 0.75rem;
+    padding-bottom: 3.5rem;
+  }
+
+  /* Seat nodes - smaller on very small screens */
+  .seat-node {
+    width: 30px;
+    height: 30px;
+    font-size: 0.6rem;
+    border-width: 1.5px;
+  }
+
+  /* Faculty table */
+  .faculty-table {
+    width: 120px;
+    height: 30px;
+    font-size: 0.6rem;
+    bottom: -2rem;
+  }
+
+  /* Stats */
+  .stat-value {
+    font-size: 1.75rem;
+  }
+
+  .stat-label {
+    font-size: 0.75rem;
+  }
+
+  /* Session items - more compact */
+  .session-item {
+    padding: 0.875rem;
+  }
+
+  /* File upload */
+  .file-upload {
+    padding: 1.5rem 1rem;
+  }
+}
+
+/* Landscape mobile phones */
+@media (max-width: 768px) and (orientation: landscape) {
+  .header {
+    padding: 0.5rem 1rem;
+  }
+
+  .header-title {
+    font-size: 1rem;
+  }
+
+  .lab-container {
+    padding: 0.75rem;
+  }
+}
+
+/* Ensure touch targets are at least 44x44px for accessibility */
+@media (max-width: 768px) {
+  .btn, .seat-node, .lab-btn, .session-item {
+    min-height: 44px;
+  }
+}
+
+/* Prevent horizontal scroll on mobile */
+@media (max-width: 768px) {
+  body {
+    overflow-x: hidden;
+  }
+
+  #root {
+    overflow-x: hidden;
+    width: 100%;
+  }
+}

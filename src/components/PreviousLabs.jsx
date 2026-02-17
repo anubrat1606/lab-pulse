@@ -74,8 +74,11 @@ const PreviousLabs = ({ user, onBack, onViewSession }) => {
                         <p style={{ color: 'var(--text-secondary)', margin: '0 0 0.5rem' }}>
                           {session.subject} • {session.labId} • Year {session.year} • Division {session.division}
                         </p>
-                        <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', margin: 0 }}>
+                        <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', margin: '0 0 0.25rem' }}>
                           {new Date(session.createdAt).toLocaleDateString()} at {new Date(session.createdAt).toLocaleTimeString()}
+                        </p>
+                        <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', margin: 0 }}>
+                          ⏰ {session.startTime} - {session.endTime}
                         </p>
                       </div>
                       <div style={{ textAlign: 'right' }}>

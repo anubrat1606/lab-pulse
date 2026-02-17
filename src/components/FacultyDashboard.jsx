@@ -103,6 +103,9 @@ const FacultyDashboard = ({ user, onStartLab, onPreviousLabs, onSemesterReport, 
                     <div style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
                       {session.subject} • {session.labId}
                     </div>
+                    <div style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginTop: '0.25rem' }}>
+                      ⏰ {session.startTime} - {session.endTime}
+                    </div>
                   </div>
                   <div style={{ 
                     background: 'var(--success)', 

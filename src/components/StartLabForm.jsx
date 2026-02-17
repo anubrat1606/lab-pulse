@@ -156,6 +156,20 @@ const StartLabForm = ({ user, onBack, onSessionCreated }) => {
         return;
       }
 
+      // Validate start and end time are provided
+      if (!formData.startTime || !formData.endTime) {
+        setError('Start time and end time are required');
+        setLoading(false);
+        return;
+      }
+
+      // Validate time range
+      if (formData.startTime && formData.endTime && formData.endTime <= formData.startTime) {
+        setError('End time must be after start time');
+        setLoading(false);
+        return;
+      }
+
       // Validate tasks for individual mode
       if (submissionMode === 'individual') {
         // Check that all tasks have titles
@@ -418,26 +432,33 @@ const StartLabForm = ({ user, onBack, onSessionCreated }) => {
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
           <div className="form-group">
-            <label className="form-label">Start Time</label>
+            <label className="form-label">Start Time *</label>
             <input
               type="time"
               name="startTime"
               value={formData.startTime}
               onChange={handleChange}
               className="form-input"
+              required
             />
           </div>
           <div className="form-group">
-            <label className="form-label">End Time</label>
+            <label className="form-label">End Time *</label>
             <input
               type="time"
               name="endTime"
               value={formData.endTime}
               onChange={handleChange}
               className="form-input"
+              required
             />
           </div>
         </div>
+        {formData.startTime && formData.endTime && formData.endTime <= formData.startTime && (
+          <p style={{ color: 'var(--error)', fontSize: '0.85rem', marginTop: '-0.5rem' }}>
+            End time must be after start time
+          </p>
+        )}
 
         {/* Submission Mode Selector */}
         <div className="form-group">

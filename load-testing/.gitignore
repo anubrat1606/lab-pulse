@@ -1,0 +1,16 @@
+# Dependencies
+node_modules/
+package-lock.json
+
+# Test results
+report.json
+report.html
+load-test-summary.json
+*.log
+
+# Artillery reports
+artillery-report-*.json
+artillery-report-*.html
+
+# K6 results
+k6-results/

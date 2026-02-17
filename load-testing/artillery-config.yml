@@ -1,0 +1,92 @@
+config:
+  target: "https://nmims-labpulse.web.app"
+  phases:
+    # Warm-up phase: 5 users over 30 seconds
+    - duration: 30
+      arrivalRate: 5
+      name: "Warm-up"
+    
+    # Ramp-up phase: Gradually increase to 20 users over 60 seconds
+    - duration: 60
+      arrivalRate: 1
+      rampTo: 20
+      name: "Ramp-up"
+    
+    # Sustained load: 30 users for 2 minutes
+    - duration: 120
+      arrivalRate: 30
+      name: "Sustained load"
+    
+    # Peak load: 50 users for 1 minute (test near Firebase limit)
+    - duration: 60
+      arrivalRate: 50
+      name: "Peak load"
+    
+    # Cool-down: 10 users for 30 seconds
+    - duration: 30
+      arrivalRate: 10
+      name: "Cool-down"
+  
+  # Performance thresholds
+  ensure:
+    maxErrorRate: 5  # Max 5% error rate
+    p95: 2000        # 95% of requests should complete within 2 seconds
+    p99: 5000        # 99% of requests should complete within 5 seconds
+
+scenarios:
+  # Test 1: Student Login Flow
+  - name: "Student Login and Dashboard"
+    weight: 40
+    flow:
+      - get:
+          url: "/"
+          capture:
+            - json: "$.title"
+              as: "pageTitle"
+      - think: 2
+      - post:
+          url: "/api/login"
+          json:
+            sapId: "{{ $randomString() }}"
+            password: "test123"
+      - think: 3
+      - get:
+          url: "/student"
+
+  # Test 2: Faculty Login Flow
+  - name: "Faculty Login and Dashboard"
+    weight: 20
+    flow:
+      - get:
+          url: "/"
+      - think: 2
+      - post:
+          url: "/api/login"
+          json:
+            facultyId: "6304856"
+            password: "123456"
+      - think: 3
+      - get:
+          url: "/faculty"
+
+  # Test 3: Session Viewing (Read-heavy)
+  - name: "View Active Sessions"
+    weight: 30
+    flow:
+      - get:
+          url: "/"
+      - think: 5
+      - get:
+          url: "/api/sessions/active"
+      - think: 3
+
+  # Test 4: Static Assets
+  - name: "Load Static Assets"
+    weight: 10
+    flow:
+      - get:
+          url: "/assets/nmims2-D7W3aDg0.jpg"
+      - get:
+          url: "/assets/index-CaGjF0Fz.css"
+      - get:
+          url: "/assets/index-BwMmA7ay.js"

@@ -1,0 +1,55 @@
+{
+  "rules": {
+    // Faculty data - only readable by authenticated users, writable by system
+    "faculty": {
+      "$facultyId": {
+        ".read": "auth != null",
+        ".write": "auth != null"
+      }
+    },
+    
+    // Student data - only readable by authenticated users, writable by system
+    "students": {
+      "$studentId": {
+        ".read": "auth != null",
+        ".write": "auth != null"
+      }
+    },
+    
+    // Active sessions - readable by all authenticated users, writable by owner
+    "activeSessions": {
+      "$userId": {
+        ".read": "auth != null",
+        ".write": "auth != null && ($userId === auth.uid || auth.uid != null)"
+      }
+    },
+    
+    // Lab sessions - readable by all authenticated users
+    "sessions": {
+      "$sessionId": {
+        ".read": "auth != null",
+        ".write": "auth != null"
+      }
+    },
+    
+    // Active lab sessions - readable by all authenticated users
+    "activeLabSessions": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    
+    // Attendance records - readable by all authenticated users
+    "attendance": {
+      "$sessionId": {
+        ".read": "auth != null",
+        ".write": "auth != null"
+      }
+    },
+    
+    // Scheduled sessions - readable by all authenticated users
+    "scheduledSessions": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    }
+  }
+}

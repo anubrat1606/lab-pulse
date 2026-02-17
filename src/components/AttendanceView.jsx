@@ -1,18 +1,32 @@
 import React, { useState, useEffect } from 'react';
-import { exportAttendanceCSV, ref, onValue, db, markStudentAbsent } from '../firebase';
+import { exportAttendanceCSV, ref, onValue, db, markStudentAbsent, getSessionAttendanceSummary } from '../firebase';
 
 const AttendanceView = ({ sessionId, onBack }) => {
   const [assignedStudents, setAssignedStudents] = useState([]);
+  const [attendanceHistory, setAttendanceHistory] = useState({});
   const [sessionData, setSessionData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [expandedStudents, setExpandedStudents] = useState({});
 
   useEffect(() => {
     // Subscribe to session data to get assigned students
     const sessionRef = ref(db, `sessions/${sessionId}`);
-    const unsubscribe = onValue(sessionRef, (snapshot) => {
+    const unsubscribe = onValue(sessionRef, async (snapshot) => {
       if (snapshot.exists()) {
         const data = snapshot.val();
         setSessionData(data);
+        
+        // Get attendance history
+        try {
+          const history = await getSessionAttendanceSummary(sessionId);
+          const historyMap = {};
+          history.forEach(h => {
+            historyMap[h.studentId] = h;
+          });
+          setAttendanceHistory(historyMap);
+        } catch (err) {
+          console.error('Error fetching attendance history:', err);
+        }
         
         // Handle both new sessions (with assignedStudents) and old sessions (without)
         if (data.assignedStudents && Object.keys(data.assignedStudents).length > 0) {
@@ -49,6 +63,19 @@ const AttendanceView = ({ sessionId, onBack }) => {
     return () => unsubscribe();
   }, [sessionId]);
 
+  const toggleExpand = (studentId) => {
+    setExpandedStudents(prev => ({
+      ...prev,
+      [studentId]: !prev[studentId]
+    }));
+  };
+
+  const formatDuration = (ms) => {
+    const hours = Math.floor(ms / (1000 * 60 * 60));
+    const minutes = Math.floor((ms % (1000 * 60 * 60)) / (1000 * 60));
+    return `${hours}h ${minutes}m`;
+  };
+
   const handleMarkAbsent = async (studentId) => {
     if (window.confirm('Mark this student as absent? This will remove their attendance record.')) {
       try {
@@ -78,17 +105,37 @@ const AttendanceView = ({ sessionId, onBack }) => {
     csvRows.push([]); // Empty row
     
     // Add table headers
-    csvRows.push(['SAP ID', 'Name', 'Join Time', 'Leave Time', 'Status']);
+    csvRows.push(['SAP ID', 'Name', 'Entry #', 'Entry Time', 'Exit Time', 'Duration', 'Seat', 'Status']);
     
-    // Add student data
+    // Add student data with all entries
     assignedStudents.forEach(student => {
-      csvRows.push([
-        student.sapId,
-        student.name,
-        student.joinTime ? new Date(student.joinTime).toLocaleString() : 'N/A',
-        student.leaveTime ? new Date(student.leaveTime).toLocaleString() : (student.joinTime ? 'In session' : 'N/A'),
-        student.attendanceStatus
-      ]);
+      const history = attendanceHistory[student.sapId];
+      if (history && history.entries && history.entries.length > 0) {
+        history.entries.forEach((entry, index) => {
+          csvRows.push([
+            student.sapId,
+            student.name,
+            index + 1,
+            new Date(entry.entryTime).toLocaleString(),
+            entry.exitTime ? new Date(entry.exitTime).toLocaleString() : 'In session',
+            entry.duration ? formatDuration(entry.duration) : 'N/A',
+            entry.seatNumber,
+            entry.status
+          ]);
+        });
+      } else {
+        // Fallback to old attendance data
+        csvRows.push([
+          student.sapId,
+          student.name,
+          1,
+          student.joinTime ? new Date(student.joinTime).toLocaleString() : 'N/A',
+          student.leaveTime ? new Date(student.leaveTime).toLocaleString() : (student.joinTime ? 'In session' : 'N/A'),
+          'N/A',
+          'N/A',
+          student.attendanceStatus
+        ]);
+      }
     });
     
     // Add summary
@@ -153,59 +200,121 @@ const AttendanceView = ({ sessionId, onBack }) => {
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead>
               <tr style={{ background: 'var(--bg-light)', borderBottom: '2px solid var(--border-color)' }}>
+                <th style={{ padding: '1rem', textAlign: 'left', width: '40px' }}></th>
                 <th style={{ padding: '1rem', textAlign: 'left' }}>SAP ID</th>
                 <th style={{ padding: '1rem', textAlign: 'left' }}>Name</th>
-                <th style={{ padding: '1rem', textAlign: 'left' }}>Join Time</th>
-                <th style={{ padding: '1rem', textAlign: 'left' }}>Leave Time</th>
+                <th style={{ padding: '1rem', textAlign: 'center' }}>Entries</th>
+                <th style={{ padding: '1rem', textAlign: 'left' }}>Total Duration</th>
+                <th style={{ padding: '1rem', textAlign: 'left' }}>First Entry</th>
+                <th style={{ padding: '1rem', textAlign: 'left' }}>Last Exit</th>
                 <th style={{ padding: '1rem', textAlign: 'center' }}>Status</th>
                 <th style={{ padding: '1rem', textAlign: 'center' }}>Actions</th>
               </tr>
             </thead>
             <tbody>
-              {assignedStudents.map((student) => (
-                <tr key={student.sapId} style={{ borderBottom: '1px solid var(--border-color)' }}>
-                  <td style={{ padding: '1rem' }}>{student.sapId}</td>
-                  <td style={{ padding: '1rem' }}>{student.name}</td>
-                  <td style={{ padding: '1rem', fontSize: '0.9rem' }}>
-                    {student.joinTime ? new Date(student.joinTime).toLocaleString() : 'N/A'}
-                  </td>
-                  <td style={{ padding: '1rem', fontSize: '0.9rem' }}>
-                    {student.leaveTime ? new Date(student.leaveTime).toLocaleString() : (student.joinTime ? 'In session' : 'N/A')}
-                  </td>
-                  <td style={{ padding: '1rem', textAlign: 'center' }}>
-                    <span style={{
-                      padding: '0.25rem 0.75rem',
-                      borderRadius: '12px',
-                      fontSize: '0.85rem',
-                      fontWeight: '600',
-                      background: student.attendanceStatus === 'Present' ? 'var(--success-bg)' : 
-                                 student.attendanceStatus === 'Late' ? 'var(--warning-bg)' : 
-                                 'var(--error-bg)',
-                      color: student.attendanceStatus === 'Present' ? 'var(--success)' : 
-                            student.attendanceStatus === 'Late' ? 'var(--warning)' : 
-                            'var(--error)'
-                    }}>
-                      {student.attendanceStatus}
-                    </span>
-                  </td>
-                  <td style={{ padding: '1rem', textAlign: 'center' }}>
-                    {student.attendanceStatus !== 'Absent' && (
-                      <button
-                        className="btn btn-outline"
-                        onClick={() => handleMarkAbsent(student.sapId)}
-                        style={{ 
-                          padding: '0.25rem 0.75rem', 
+              {assignedStudents.map((student) => {
+                const history = attendanceHistory[student.sapId];
+                const hasHistory = history && history.entries && history.entries.length > 0;
+                const isExpanded = expandedStudents[student.sapId];
+                
+                return (
+                  <React.Fragment key={student.sapId}>
+                    <tr style={{ borderBottom: '1px solid var(--border-color)' }}>
+                      <td style={{ padding: '1rem', textAlign: 'center' }}>
+                        {hasHistory && history.entries.length > 1 && (
+                          <button
+                            onClick={() => toggleExpand(student.sapId)}
+                            style={{
+                              background: 'none',
+                              border: 'none',
+                              cursor: 'pointer',
+                              fontSize: '1.2rem',
+                              color: 'var(--maroon)'
+                            }}
+                          >
+                            {isExpanded ? '▼' : '▶'}
+                          </button>
+                        )}
+                      </td>
+                      <td style={{ padding: '1rem' }}>{student.sapId}</td>
+                      <td style={{ padding: '1rem' }}>{student.name}</td>
+                      <td style={{ padding: '1rem', textAlign: 'center', fontWeight: '600' }}>
+                        {hasHistory ? history.totalEntries : (student.joinTime ? 1 : 0)}
+                      </td>
+                      <td style={{ padding: '1rem', fontSize: '0.9rem' }}>
+                        {hasHistory && history.totalDuration ? formatDuration(history.totalDuration) : 'N/A'}
+                      </td>
+                      <td style={{ padding: '1rem', fontSize: '0.9rem' }}>
+                        {hasHistory && history.firstEntry ? new Date(history.firstEntry).toLocaleString() : 
+                         (student.joinTime ? new Date(student.joinTime).toLocaleString() : 'N/A')}
+                      </td>
+                      <td style={{ padding: '1rem', fontSize: '0.9rem' }}>
+                        {hasHistory && history.lastExit ? new Date(history.lastExit).toLocaleString() : 
+                         (student.leaveTime ? new Date(student.leaveTime).toLocaleString() : 
+                          (student.joinTime ? 'In session' : 'N/A'))}
+                      </td>
+                      <td style={{ padding: '1rem', textAlign: 'center' }}>
+                        <span style={{
+                          padding: '0.25rem 0.75rem',
+                          borderRadius: '12px',
                           fontSize: '0.85rem',
-                          borderColor: 'var(--error)',
-                          color: 'var(--error)'
-                        }}
-                      >
-                        Mark Absent
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
+                          fontWeight: '600',
+                          background: student.attendanceStatus === 'Present' ? 'var(--success-bg)' : 
+                                     student.attendanceStatus === 'Late' ? 'var(--warning-bg)' : 
+                                     'var(--error-bg)',
+                          color: student.attendanceStatus === 'Present' ? 'var(--success)' : 
+                                student.attendanceStatus === 'Late' ? 'var(--warning)' : 
+                                'var(--error)'
+                        }}>
+                          {student.attendanceStatus}
+                        </span>
+                      </td>
+                      <td style={{ padding: '1rem', textAlign: 'center' }}>
+                        {student.attendanceStatus !== 'Absent' && (
+                          <button
+                            className="btn btn-outline"
+                            onClick={() => handleMarkAbsent(student.sapId)}
+                            style={{ 
+                              padding: '0.25rem 0.75rem', 
+                              fontSize: '0.85rem',
+                              borderColor: 'var(--error)',
+                              color: 'var(--error)'
+                            }}
+                          >
+                            Mark Absent
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                    {/* Expanded entries */}
+                    {isExpanded && hasHistory && history.entries.map((entry, index) => (
+                      <tr key={`${student.sapId}-entry-${index}`} style={{ 
+                        background: 'var(--bg-light)', 
+                        borderBottom: '1px solid var(--border-color)' 
+                      }}>
+                        <td></td>
+                        <td colSpan="2" style={{ padding: '0.75rem 1rem', paddingLeft: '3rem', fontSize: '0.9rem' }}>
+                          Entry #{index + 1} - Seat {entry.seatNumber}
+                        </td>
+                        <td></td>
+                        <td style={{ padding: '0.75rem 1rem', fontSize: '0.9rem' }}>
+                          {entry.duration ? formatDuration(entry.duration) : 'N/A'}
+                        </td>
+                        <td style={{ padding: '0.75rem 1rem', fontSize: '0.9rem' }}>
+                          {new Date(entry.entryTime).toLocaleString()}
+                        </td>
+                        <td style={{ padding: '0.75rem 1rem', fontSize: '0.9rem' }}>
+                          {entry.exitTime ? new Date(entry.exitTime).toLocaleString() : 'In session'}
+                        </td>
+                        <td style={{ padding: '0.75rem 1rem', textAlign: 'center', fontSize: '0.85rem' }}>
+                          {entry.status}
+                        </td>
+                        <td></td>
+                      </tr>
+                    ))}
+                  </React.Fragment>
+                );
+              })}
             </tbody>
           </table>
         </div>

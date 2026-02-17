@@ -1,0 +1,25 @@
+{
+  "name": "labpulse-load-testing",
+  "version": "1.0.0",
+  "description": "Load testing suite for Lab-Pulse application",
+  "type": "module",
+  "scripts": {
+    "test:light": "node firebase-load-test.js",
+    "test:medium": "TEST_STUDENTS=75 node firebase-load-test.js",
+    "test:heavy": "TEST_STUDENTS=93 node firebase-load-test.js",
+    "test:artillery": "artillery run artillery-config.yml",
+    "test:artillery-report": "artillery run --output report.json artillery-config.yml && artillery report report.json",
+    "test:k6": "k6 run k6-load-test.js",
+    "test:uploads": "node file-upload-test.js",
+    "test:uploads-heavy": "TEST_STUDENTS=93 FILES_PER_STUDENT=3 node file-upload-test.js",
+    "test:uploads-large": "TEST_STUDENTS=31 FILE_SIZE_KB=2000 node file-upload-test.js",
+    "monitor": "node monitor-firebase.js"
+  },
+  "dependencies": {
+    "firebase": "^10.7.1"
+  },
+  "devDependencies": {
+    "artillery": "^2.0.0",
+    "k6": "^0.0.0"
+  }
+}

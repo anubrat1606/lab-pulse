@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app';
-import { getDatabase, ref, set, get, child, onValue, push, update, remove, runTransaction } from 'firebase/database';
+import { getDatabase, ref, set, get, child, onValue, push, update, remove, runTransaction, onDisconnect } from 'firebase/database';
 import { getStorage, ref as storageRef, uploadBytes, getDownloadURL } from 'firebase/storage';
 
 const firebaseConfig = {
@@ -18,7 +18,7 @@ export const db = getDatabase(app);
 export const storage = getStorage(app);
 
 // Database helpers
-export { ref, set, get, child, onValue, push, update, remove, runTransaction };
+export { ref, set, get, child, onValue, push, update, remove, runTransaction, onDisconnect };
 export { storageRef, uploadBytes, getDownloadURL };
 
 // ==================== FACULTY FUNCTIONS ====================
@@ -37,6 +37,102 @@ export const getFaculty = async (facultyId) => {
 
 export const updateFaculty = async (facultyId, data) => {
     await update(ref(db, `faculty/${facultyId}`), data);
+};
+
+// ==================== SESSION MANAGEMENT ====================
+
+// Create a unique session token
+const generateSessionToken = () => {
+    return `${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+};
+
+// Create active session for user
+export const createActiveSession = async (userId, userType) => {
+    const sessionToken = generateSessionToken();
+    const sessionData = {
+        userId,
+        userType,
+        sessionToken,
+        loginTime: Date.now(),
+        lastActive: Date.now()
+    };
+    
+    console.log('Creating session for:', userId, 'with token:', sessionToken);
+    const sessionRef = ref(db, `activeSessions/${userId}`);
+    await set(sessionRef, sessionData);
+    
+    // Setup automatic cleanup on disconnect (optional - helps with browser crashes)
+    // Note: This will be cancelled if user logs out normally
+    const disconnectRef = onDisconnect(sessionRef);
+    await disconnectRef.remove();
+    
+    return sessionToken;
+};
+
+// Check if user already has an active session (with auto-cleanup of stale sessions)
+export const checkActiveSession = async (userId) => {
+    console.log('Checking active session for:', userId);
+    const snapshot = await get(child(ref(db), `activeSessions/${userId}`));
+    
+    if (!snapshot.exists()) {
+        console.log('No active session found');
+        return null;
+    }
+    
+    const sessionData = snapshot.val();
+    const now = Date.now();
+    const sessionAge = now - sessionData.lastActive;
+    
+    console.log('Session found, age:', sessionAge, 'ms');
+    
+    // Auto-cleanup sessions older than 30 minutes (1800000ms)
+    // This prevents stale sessions from blocking login while allowing normal usage
+    if (sessionAge > 1800000) {
+        console.log('Session is stale, removing...');
+        await remove(ref(db, `activeSessions/${userId}`));
+        return null;
+    }
+    
+    console.log('Active session exists, blocking login');
+    return sessionData;
+};
+
+// Update session activity timestamp
+export const updateSessionActivity = async (userId) => {
+    try {
+        await update(ref(db, `activeSessions/${userId}`), {
+            lastActive: Date.now()
+        });
+    } catch (err) {
+        console.error('Error updating session activity:', err);
+    }
+};
+
+// Remove active session (logout)
+export const removeActiveSession = async (userId) => {
+    try {
+        console.log('Removing active session for:', userId);
+        const sessionRef = ref(db, `activeSessions/${userId}`);
+        
+        // Cancel the onDisconnect handler since we're manually logging out
+        const disconnectRef = onDisconnect(sessionRef);
+        await disconnectRef.cancel();
+        
+        // Remove the session
+        await remove(sessionRef);
+        console.log('Session removed successfully');
+    } catch (err) {
+        console.error('Error removing session:', err);
+        throw err;
+    }
+};
+
+// Listen for session changes (to detect if logged out from another tab)
+export const subscribeToUserSession = (userId, callback) => {
+    const sessionRef = ref(db, `activeSessions/${userId}`);
+    return onValue(sessionRef, (snapshot) => {
+        callback(snapshot.exists() ? snapshot.val() : null);
+    });
 };
 
 // ==================== STUDENT FUNCTIONS ====================
@@ -192,8 +288,22 @@ export const getAllActiveSessions = async () => {
 };
 
 export const endSession = async (sessionId, marksData = {}) => {
+    const { preserveSubmissionsOnSessionEnd } = await import('./utils/submissionRetention.js');
+    const { releaseSeatWithRetry } = await import('./utils/seatManagement.js');
+    
     const session = await getSession(sessionId);
     if (session) {
+        // Release all occupied seats
+        const seats = session.seats || {};
+        const occupiedSeats = Object.entries(seats).filter(([_, seat]) => seat.studentId);
+        
+        for (const [seatNumber, _] of occupiedSeats) {
+            await releaseSeatWithRetry(sessionId, seatNumber);
+        }
+        
+        // Preserve all submissions
+        await preserveSubmissionsOnSessionEnd(sessionId);
+        
         await update(ref(db, `sessions/${sessionId}`), {
             status: 'ended',
             endedAt: Date.now(),
@@ -210,72 +320,62 @@ export const updateSessionSettings = async (sessionId, updates) => {
 // ==================== SEAT FUNCTIONS ====================
 
 export const occupySeat = async (sessionId, seatNumber, studentData) => {
-    const seatRef = ref(db, `sessions/${sessionId}/seats/${seatNumber}`);
+    // Import the new tracking function
+    const { occupySeatWithTracking } = await import('./utils/seatManagement.js');
     
     try {
-        const result = await runTransaction(seatRef, (currentData) => {
-            // If seat is already occupied by someone else, abort
-            if (currentData && currentData.studentId && currentData.studentId !== studentData.sapId) {
-                return; // Abort transaction
-            }
-            
-            // Seat is available or already occupied by this student (rejoining)
-            // Always update occupiedAt to current time for rejoins
-            return {
-                status: 'occupied',
-                studentId: studentData.sapId,
-                studentName: studentData.name,
-                occupiedAt: Date.now(), // Always set to current time (even for rejoins)
-                submissions: currentData?.submissions || {},
-                taskSubmissions: currentData?.taskSubmissions || {},
-                isSharing: currentData?.isSharing || false
-            };
-        });
+        const result = await occupySeatWithTracking(sessionId, seatNumber, studentData);
         
-        if (!result.committed) {
-            throw new Error('Seat is already occupied by another student');
-        }
-        
-        // Mark attendance automatically (this will reset leave time and update join time)
+        // Also mark attendance in the old system for backward compatibility
         const session = await getSession(sessionId);
         if (session && session.createdAt) {
             await markAttendance(sessionId, studentData.sapId, studentData, session.createdAt);
         }
         
-        return result.snapshot.val();
+        return result;
     } catch (error) {
         throw new Error('Failed to occupy seat: ' + error.message);
     }
 };
 
 export const releaseSeat = async (sessionId, seatNumber) => {
+    // Clear the seat but preserve submission data
     await update(ref(db, `sessions/${sessionId}/seats/${seatNumber}`), {
         status: 'empty',
         studentId: null,
         studentName: null
+        // submissions and taskSubmissions are preserved
     });
 };
 
 export const leaveSeat = async (sessionId, seatNumber) => {
-    // Get student ID before clearing seat
-    const seatSnapshot = await get(ref(db, `sessions/${sessionId}/seats/${seatNumber}`));
-    const studentId = seatSnapshot.exists() ? seatSnapshot.val().studentId : null;
+    // Import the new release function
+    const { releaseSeatWithRetry } = await import('./utils/seatManagement.js');
+    const { updateRetentionOnLogout } = await import('./utils/submissionRetention.js');
     
-    // Update leave time in attendance
-    if (studentId) {
-        await updateLeaveTime(sessionId, studentId);
+    try {
+        const seatRef = ref(db, `sessions/${sessionId}/seats/${seatNumber}`);
+        
+        // Get student ID before clearing seat
+        const seatSnapshot = await get(seatRef);
+        const studentId = seatSnapshot.exists() ? seatSnapshot.val().studentId : null;
+        
+        // Update retention expiry for submissions
+        if (studentId) {
+            await updateRetentionOnLogout(sessionId, studentId);
+        }
+        
+        // Update leave time in old attendance system
+        if (studentId) {
+            await updateLeaveTime(sessionId, studentId);
+        }
+        
+        // Release seat with retry logic
+        await releaseSeatWithRetry(sessionId, seatNumber);
+    } catch (err) {
+        console.error('Error leaving seat:', err);
+        throw err;
     }
-    
-    // Clear the seat completely when student leaves/logs out
-    await set(ref(db, `sessions/${sessionId}/seats/${seatNumber}`), {
-        status: 'empty',
-        studentId: null,
-        studentName: null,
-        occupiedAt: null,
-        submissions: null,
-        taskSubmissions: null,
-        isSharing: false
-    });
 };
 
 // Force release a seat (for faculty to clear dead seats)
@@ -289,15 +389,14 @@ export const forceReleaseSeat = async (sessionId, seatNumber) => {
         await updateLeaveTime(sessionId, studentId);
     }
     
-    // Clear the seat completely
-    await set(ref(db, `sessions/${sessionId}/seats/${seatNumber}`), {
+    // Clear the seat but preserve submission data
+    await update(ref(db, `sessions/${sessionId}/seats/${seatNumber}`), {
         status: 'empty',
         studentId: null,
         studentName: null,
         occupiedAt: null,
-        submissions: null,
-        taskSubmissions: null,
         isSharing: false
+        // submissions and taskSubmissions are preserved
     });
 };
 
@@ -376,6 +475,24 @@ export const switchSeat = async (sessionId, oldSeat, newSeat, studentData) => {
 // ==================== SUBMISSION FUNCTIONS ====================
 
 export const addSubmission = async (sessionId, seatNumber, submission) => {
+    const { storeSubmissionWithRetention } = await import('./utils/submissionRetention.js');
+    
+    // Get student ID from seat
+    const seatSnapshot = await get(ref(db, `sessions/${sessionId}/seats/${seatNumber}`));
+    const studentId = seatSnapshot.exists() ? seatSnapshot.val().studentId : null;
+    const studentName = seatSnapshot.exists() ? seatSnapshot.val().studentName : null;
+    
+    if (!studentId) {
+        throw new Error('No student found in seat');
+    }
+    
+    // Store in new retention system
+    const submissionId = await storeSubmissionWithRetention(sessionId, studentId, seatNumber, {
+        ...submission,
+        studentName
+    });
+    
+    // Also store in old seat-based system for backward compatibility
     const submissionRef = push(ref(db, `sessions/${sessionId}/seats/${seatNumber}/submissions`));
     await set(submissionRef, {
         ...submission,
@@ -388,7 +505,7 @@ export const addSubmission = async (sessionId, seatNumber, submission) => {
         status: 'submitted'
     });
 
-    return submissionRef.key;
+    return submissionId;
 };
 
 export const deleteSubmission = async (sessionId, seatNumber, submissionId) => {
@@ -402,6 +519,25 @@ export const updateSubmission = async (sessionId, seatNumber, submissionId, data
 // ==================== TASK SUBMISSION FUNCTIONS ====================
 
 export const addTaskSubmission = async (sessionId, seatNumber, taskId, submission) => {
+    const { storeSubmissionWithRetention } = await import('./utils/submissionRetention.js');
+    
+    // Get student ID from seat
+    const seatSnapshot = await get(ref(db, `sessions/${sessionId}/seats/${seatNumber}`));
+    const studentId = seatSnapshot.exists() ? seatSnapshot.val().studentId : null;
+    const studentName = seatSnapshot.exists() ? seatSnapshot.val().studentName : null;
+    
+    if (!studentId) {
+        throw new Error('No student found in seat');
+    }
+    
+    // Store in new retention system
+    await storeSubmissionWithRetention(sessionId, studentId, seatNumber, {
+        ...submission,
+        taskId,
+        studentName
+    });
+    
+    // Also store in old seat-based system for backward compatibility
     const submissionRef = ref(db, `sessions/${sessionId}/seats/${seatNumber}/taskSubmissions/${taskId}`);
     await set(submissionRef, {
         ...submission,
@@ -899,3 +1035,48 @@ export const checkAndAutoEndSession = async (sessionId) => {
 };
 
 export default app;
+
+
+// ==================== NEW ATTENDANCE HISTORY FUNCTIONS ====================
+export { 
+    recordEntry, 
+    recordExit, 
+    getStudentAttendanceHistory, 
+    getSessionAttendanceSummary,
+    validateAttendanceEntry,
+    hasOverlappingPeriods
+} from './utils/attendanceTracking.js';
+
+// ==================== NEW SEAT MANAGEMENT FUNCTIONS ====================
+export { 
+    occupySeatWithTracking, 
+    releaseSeatWithRetry, 
+    handleDisconnection,
+    getStudentActiveSession
+} from './utils/seatManagement.js';
+
+// ==================== NEW SUBMISSION RETENTION FUNCTIONS ====================
+export { 
+    storeSubmissionWithRetention, 
+    updateRetentionOnLogout, 
+    restoreSubmissionsOnRejoin,
+    cleanupExpiredSubmissions,
+    getStudentSubmissions,
+    getAllSessionSubmissions,
+    preserveSubmissionsOnSessionEnd
+} from './utils/submissionRetention.js';
+
+// ==================== NEW SESSION LIFECYCLE FUNCTIONS ====================
+export { 
+    checkAndAutoEndSessions, 
+    autoEndSession, 
+    startSessionTimeoutMonitor,
+    calculateHoursOverdue,
+    runHealthCheck,
+    cleanupStaleSession,
+    markSessionWarning,
+    updateHealthStatus,
+    logHealthAction,
+    startHealthMonitor,
+    getSessionHealth
+} from './utils/sessionLifecycle.js';

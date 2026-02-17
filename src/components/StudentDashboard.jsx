@@ -96,6 +96,13 @@ const StudentDashboard = ({ user, onJoinSession, onEditProfile }) => {
                       : session.labId === 'hpc' ? 'HPC Lab' : session.labId}
                   </span>
                 </div>
+                <div style={{ 
+                  color: 'var(--text-secondary)',
+                  fontSize: '0.85rem',
+                  marginBottom: '0.5rem'
+                }}>
+                  <span>⏰ {session.startTime} - {session.endTime}</span>
+                </div>
                 <div style={{ marginTop: '0.75rem' }}>
                   <button className="btn btn-primary" style={{ width: '100%' }}>
                     Join Session →

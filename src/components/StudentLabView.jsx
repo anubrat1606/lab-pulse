@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import 'webrtc-adapter'; // Cross-browser WebRTC compatibility
 import { 
   subscribeToSession, 
   addSubmission, 
@@ -255,8 +256,24 @@ const StudentLabView = ({ session, user, seatNumber, onSwitchSeat, onLeave }) =>
       stopSharing();
     } else {
       try {
+        // Check if getDisplayMedia is supported
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+          setError('Screen sharing is not supported in this browser. Please use Chrome, Firefox, or Edge.');
+          return;
+        }
+
+        // Check if we're on HTTPS or localhost
+        const isSecureContext = window.isSecureContext;
+        if (!isSecureContext) {
+          setError('Screen sharing requires HTTPS. Please access the site via HTTPS.');
+          return;
+        }
+
         const stream = await navigator.mediaDevices.getDisplayMedia({ 
-          video: { cursor: "always" },
+          video: { 
+            cursor: "always",
+            displaySurface: "monitor" // Prefer full screen
+          },
           audio: false 
         });
         
@@ -268,14 +285,28 @@ const StudentLabView = ({ session, user, seatNumber, onSwitchSeat, onLeave }) =>
         stream.getVideoTracks()[0].onended = () => {
           stopSharing();
         };
+        
+        setError(''); // Clear any previous errors
       } catch (err) {
-        setError('Screen share failed: ' + err.message);
+        console.error('Screen share error:', err);
+        if (err.name === 'NotAllowedError') {
+          setError('Screen sharing permission denied. Please allow screen sharing and try again.');
+        } else if (err.name === 'NotFoundError') {
+          setError('No screen available to share.');
+        } else if (err.name === 'NotSupportedError') {
+          setError('Screen sharing is not supported in this browser.');
+        } else {
+          setError('Screen share failed: ' + err.message);
+        }
       }
     }
   };
 
   const handleViewRequest = async (facultyId) => {
-    if (!streamRef.current) return;
+    if (!streamRef.current) {
+      console.warn('View request received but no stream available');
+      return;
+    }
     
     // Close existing connection if any
     if (pcRef.current) {
@@ -284,7 +315,10 @@ const StudentLabView = ({ session, user, seatNumber, onSwitchSeat, onLeave }) =>
 
     // Create new PeerConnection for this faculty member
     const pc = new RTCPeerConnection({
-      iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
+      iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' }
+      ]
     });
 
     pcRef.current = pc;
@@ -304,6 +338,14 @@ const StudentLabView = ({ session, user, seatNumber, onSwitchSeat, onLeave }) =>
       }
     };
 
+    // Handle connection state changes
+    pc.onconnectionstatechange = () => {
+      console.log('Connection state:', pc.connectionState);
+      if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') {
+        console.warn('WebRTC connection failed or disconnected');
+      }
+    };
+
     try {
       // Create and send offer
       const offer = await pc.createOffer();
@@ -318,6 +360,7 @@ const StudentLabView = ({ session, user, seatNumber, onSwitchSeat, onLeave }) =>
       });
     } catch (err) {
       console.error('Error creating WebRTC offer:', err);
+      setError('Failed to establish screen sharing connection');
     }
   };
 

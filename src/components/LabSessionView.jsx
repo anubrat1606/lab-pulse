@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import 'webrtc-adapter'; // Cross-browser WebRTC compatibility
 import { 
   subscribeToSession, 
   sendSignal, 
@@ -43,6 +44,7 @@ const LabSessionView = ({ session, onBack, onEndSession, user }) => {
   const [showEndForm, setShowEndForm] = useState(false);
   const [showEditSettings, setShowEditSettings] = useState(false);
   const [viewMode, setViewMode] = useState('layout'); // 'layout', 'grid', or 'submissions'
+  const [sessionHealth, setSessionHealth] = useState(null);
   
   // WebRTC States for Single View
   const [remoteStream, setRemoteStream] = useState(null);
@@ -71,6 +73,28 @@ const LabSessionView = ({ session, onBack, onEndSession, user }) => {
     const unsubscribe = subscribeToSession(session.sessionId, (data) => {
       if (data) setLiveSession(data);
     });
+
+    // Check session health
+    const checkHealth = async () => {
+      try {
+        const { getSessionHealth, calculateHoursOverdue } = await import('../firebase');
+        const health = await getSessionHealth(session.sessionId);
+        
+        // Calculate hours overdue if session is active
+        if (liveSession && liveSession.status === 'active') {
+          const hoursOverdue = calculateHoursOverdue(liveSession, Date.now());
+          setSessionHealth({
+            ...health,
+            hoursOverdue
+          });
+        }
+      } catch (err) {
+        console.error('Error checking session health:', err);
+      }
+    };
+    
+    checkHealth();
+    const healthInterval = setInterval(checkHealth, 60000); // Check every minute
 
     // Check for auto-end every minute
     const autoEndInterval = setInterval(async () => {
@@ -117,6 +141,7 @@ const LabSessionView = ({ session, onBack, onEndSession, user }) => {
       unsubscribe();
       unsubSignals();
       clearInterval(autoEndInterval);
+      clearInterval(healthInterval);
       closeConnection();
       closeAllGridConnections();
     };
@@ -145,7 +170,10 @@ const LabSessionView = ({ session, onBack, onEndSession, user }) => {
 
   const createPeerConnection = (studentId, isGrid = false) => {
     const pc = new RTCPeerConnection({
-      iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
+      iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' }
+      ]
     });
 
     pc.onicecandidate = (event) => {
@@ -158,11 +186,22 @@ const LabSessionView = ({ session, onBack, onEndSession, user }) => {
     };
 
     pc.ontrack = (event) => {
+      console.log('Received remote track from:', studentId);
       if (isGrid) {
         setGridStreams(prev => ({ ...prev, [studentId]: event.streams[0] }));
       } else {
         setRemoteStream(event.streams[0]);
         setIsConnecting(false);
+      }
+    };
+
+    pc.onconnectionstatechange = () => {
+      console.log(`Connection state for ${studentId}:`, pc.connectionState);
+      if (pc.connectionState === 'failed') {
+        console.error('WebRTC connection failed for:', studentId);
+        if (!isGrid) {
+          setIsConnecting(false);
+        }
       }
     };
 
@@ -182,7 +221,11 @@ const LabSessionView = ({ session, onBack, onEndSession, user }) => {
 
   const handleOffer = async (studentId, sdp, pc) => {
     try {
-      if (pc.signalingState !== 'stable') return;
+      // Check signaling state before setting remote description
+      if (pc.signalingState !== 'stable' && pc.signalingState !== 'have-local-offer') {
+        console.warn(`Cannot handle offer in state: ${pc.signalingState}`);
+        return;
+      }
 
       await pc.setRemoteDescription(new RTCSessionDescription(sdp));
       const answer = await pc.createAnswer();
@@ -195,6 +238,8 @@ const LabSessionView = ({ session, onBack, onEndSession, user }) => {
           sdp: answer.sdp
         }
       });
+      
+      console.log('Sent answer to:', studentId);
     } catch (err) {
       console.error('Error handling WebRTC offer:', err);
     }
@@ -331,6 +376,11 @@ const LabSessionView = ({ session, onBack, onEndSession, user }) => {
           <p style={{ color: 'var(--text-secondary)', margin: '0.25rem 0 0' }}>
             {liveSession?.subject || 'Unknown'} • Year {liveSession?.year} • Sem {liveSession?.semester} • Div {liveSession?.division} • Sec {liveSession?.section}
           </p>
+          {liveSession?.startTime && liveSession?.endTime && (
+            <p style={{ color: 'var(--text-secondary)', margin: '0.25rem 0 0', fontSize: '0.85rem' }}>
+              ⏰ {liveSession.startTime} - {liveSession.endTime}
+            </p>
+          )}
           <p style={{ color: 'var(--text-secondary)', margin: '0.25rem 0 0', fontSize: '0.85rem' }}>
             Session ID: {session?.sessionId?.slice(-6) || 'N/A'}
           </p>
@@ -375,6 +425,35 @@ const LabSessionView = ({ session, onBack, onEndSession, user }) => {
           </button>
         </div>
       </div>
+
+      {/* Health Warning */}
+      {sessionHealth && sessionHealth.hoursOverdue >= 10 && (
+        <div style={{
+          background: sessionHealth.hoursOverdue >= 12 ? 'rgba(239, 68, 68, 0.1)' : 'rgba(245, 158, 11, 0.1)',
+          border: `2px solid ${sessionHealth.hoursOverdue >= 12 ? 'var(--error)' : 'var(--warning)'}`,
+          borderRadius: '8px',
+          padding: '1rem',
+          marginBottom: '1.5rem',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '1rem'
+        }}>
+          <span style={{ fontSize: '1.5rem' }}>⚠️</span>
+          <div style={{ flex: 1 }}>
+            <div style={{ 
+              fontWeight: '600', 
+              color: sessionHealth.hoursOverdue >= 12 ? 'var(--error)' : 'var(--warning)',
+              marginBottom: '0.25rem'
+            }}>
+              {sessionHealth.hoursOverdue >= 12 ? 'Stale Session Detected' : 'Session Running Long'}
+            </div>
+            <div style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
+              This session has been running for {sessionHealth.hoursOverdue.toFixed(1)} hours past its scheduled end time.
+              {sessionHealth.hoursOverdue >= 12 && ' It will be automatically cleaned up soon.'}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Stats Bar */}
       <div style={{ 

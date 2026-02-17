@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Screen Sharing Test - Lab Pulse</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #1a1a1a;
+            color: #fff;
+        }
+        .test-section {
+            background: #2a2a2a;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+            border: 1px solid #444;
+        }
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+        }
+        .success { background: #10b981; color: white; }
+        .error { background: #ef4444; color: white; }
+        .warning { background: #f59e0b; color: white; }
+        .info { background: #3b82f6; color: white; }
+        button {
+            background: #800000;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 5px;
+        }
+        button:hover { background: #600000; }
+        button:disabled {
+            background: #666;
+            cursor: not-allowed;
+        }
+        video {
+            width: 100%;
+            max-width: 640px;
+            background: black;
+            border-radius: 8px;
+            margin: 10px 0;
+        }
+        .log {
+            background: #000;
+            padding: 10px;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 12px;
+            max-height: 200px;
+            overflow-y: auto;
+            margin: 10px 0;
+        }
+        .log-entry {
+            margin: 2px 0;
+            padding: 2px 0;
+        }
+        .log-success { color: #10b981; }
+        .log-error { color: #ef4444; }
+        .log-info { color: #3b82f6; }
+    </style>
+</head>
+<body>
+    <h1>🔍 Screen Sharing Diagnostic Tool</h1>
+    <p>This page tests if screen sharing works in your browser and environment.</p>
+
+    <!-- Test 1: Browser Support -->
+    <div class="test-section">
+        <h2>Test 1: Browser Support</h2>
+        <div id="browser-test"></div>
+    </div>
+
+    <!-- Test 2: HTTPS Check -->
+    <div class="test-section">
+        <h2>Test 2: Security Context (HTTPS)</h2>
+        <div id="https-test"></div>
+    </div>
+
+    <!-- Test 3: Screen Capture -->
+    <div class="test-section">
+        <h2>Test 3: Screen Capture</h2>
+        <button id="start-capture">Start Screen Capture</button>
+        <button id="stop-capture" disabled>Stop Capture</button>
+        <div id="capture-status"></div>
+        <video id="preview" autoplay playsinline muted></video>
+    </div>
+
+    <!-- Test 4: WebRTC Connection -->
+    <div class="test-section">
+        <h2>Test 4: WebRTC Connection Test</h2>
+        <p>This tests if WebRTC can establish connections (simulates peer connection)</p>
+        <button id="test-webrtc">Test WebRTC</button>
+        <div id="webrtc-status"></div>
+    </div>
+
+    <!-- Console Log -->
+    <div class="test-section">
+        <h2>Console Log</h2>
+        <div id="console-log" class="log"></div>
+        <button id="clear-log">Clear Log</button>
+    </div>
+
+    <script>
+        // Logging utility
+        const logContainer = document.getElementById('console-log');
+        function log(message, type = 'info') {
+            const entry = document.createElement('div');
+            entry.className = `log-entry log-${type}`;
+            entry.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+            logContainer.appendChild(entry);
+            logContainer.scrollTop = logContainer.scrollHeight;
+            console.log(message);
+        }
+
+        document.getElementById('clear-log').onclick = () => {
+            logContainer.innerHTML = '';
+        };
+
+        // Test 1: Browser Support
+        function testBrowserSupport() {
+            const container = document.getElementById('browser-test');
+            const tests = [];
+
+            // Check navigator.mediaDevices
+            if (navigator.mediaDevices) {
+                tests.push({ name: 'navigator.mediaDevices', status: 'success', message: 'Available' });
+            } else {
+                tests.push({ name: 'navigator.mediaDevices', status: 'error', message: 'Not available' });
+            }
+
+            // Check getDisplayMedia
+            if (navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) {
+                tests.push({ name: 'getDisplayMedia', status: 'success', message: 'Supported' });
+            } else {
+                tests.push({ name: 'getDisplayMedia', status: 'error', message: 'Not supported - Update your browser' });
+            }
+
+            // Check RTCPeerConnection
+            if (window.RTCPeerConnection) {
+                tests.push({ name: 'RTCPeerConnection', status: 'success', message: 'Supported' });
+            } else {
+                tests.push({ name: 'RTCPeerConnection', status: 'error', message: 'Not supported' });
+            }
+
+            // Browser info
+            const browserInfo = `${navigator.userAgent}`;
+            tests.push({ name: 'Browser', status: 'info', message: browserInfo });
+
+            // Render results
+            tests.forEach(test => {
+                const div = document.createElement('div');
+                div.className = `status ${test.status}`;
+                div.innerHTML = `<strong>${test.name}:</strong> ${test.message}`;
+                container.appendChild(div);
+                log(`${test.name}: ${test.message}`, test.status);
+            });
+        }
+
+        // Test 2: HTTPS Check
+        function testHTTPS() {
+            const container = document.getElementById('https-test');
+            const isSecure = window.isSecureContext;
+            const protocol = window.location.protocol;
+            const hostname = window.location.hostname;
+
+            if (isSecure) {
+                container.innerHTML = `
+                    <div class="status success">
+                        <strong>✓ Secure Context:</strong> Yes<br>
+                        <strong>Protocol:</strong> ${protocol}<br>
+                        <strong>Hostname:</strong> ${hostname}
+                    </div>
+                `;
+                log('Secure context: YES', 'success');
+            } else {
+                container.innerHTML = `
+                    <div class="status error">
+                        <strong>✗ Secure Context:</strong> No<br>
+                        <strong>Protocol:</strong> ${protocol}<br>
+                        <strong>Hostname:</strong> ${hostname}<br>
+                        <strong>Issue:</strong> Screen sharing requires HTTPS or localhost
+                    </div>
+                `;
+                log('Secure context: NO - Screen sharing will fail!', 'error');
+            }
+        }
+
+        // Test 3: Screen Capture
+        let stream = null;
+        const video = document.getElementById('preview');
+        const startBtn = document.getElementById('start-capture');
+        const stopBtn = document.getElementById('stop-capture');
+        const captureStatus = document.getElementById('capture-status');
+
+        startBtn.onclick = async () => {
+            try {
+                log('Requesting screen capture...', 'info');
+                captureStatus.innerHTML = '<div class="status info">Requesting permission...</div>';
+                
+                stream = await navigator.mediaDevices.getDisplayMedia({
+                    video: {
+                        cursor: "always",
+                        displaySurface: "monitor"
+                    },
+                    audio: false
+                });
+
+                video.srcObject = stream;
+                startBtn.disabled = true;
+                stopBtn.disabled = false;
+
+                captureStatus.innerHTML = '<div class="status success">✓ Screen capture active!</div>';
+                log('Screen capture started successfully', 'success');
+
+                // Log stream details
+                const videoTrack = stream.getVideoTracks()[0];
+                const settings = videoTrack.getSettings();
+                log(`Video track: ${settings.width}x${settings.height} @ ${settings.frameRate}fps`, 'info');
+
+                // Handle track ending
+                videoTrack.onended = () => {
+                    log('Screen sharing stopped by user', 'info');
+                    stopCapture();
+                };
+
+            } catch (err) {
+                log(`Screen capture failed: ${err.name} - ${err.message}`, 'error');
+                captureStatus.innerHTML = `
+                    <div class="status error">
+                        <strong>Error:</strong> ${err.name}<br>
+                        <strong>Message:</strong> ${err.message}<br>
+                        <strong>Solution:</strong> ${getErrorSolution(err.name)}
+                    </div>
+                `;
+            }
+        };
+
+        stopBtn.onclick = stopCapture;
+
+        function stopCapture() {
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+                stream = null;
+                video.srcObject = null;
+                startBtn.disabled = false;
+                stopBtn.disabled = true;
+                captureStatus.innerHTML = '<div class="status info">Screen capture stopped</div>';
+                log('Screen capture stopped', 'info');
+            }
+        }
+
+        function getErrorSolution(errorName) {
+            const solutions = {
+                'NotAllowedError': 'Permission denied. Click "Allow" when prompted.',
+                'NotFoundError': 'No screen available to share.',
+                'NotSupportedError': 'Your browser doesn\'t support screen sharing. Use Chrome, Firefox, or Edge.',
+                'NotReadableError': 'Screen is already being captured by another application.',
+                'OverconstrainedError': 'Screen sharing constraints cannot be satisfied.',
+                'TypeError': 'Invalid parameters. Check browser compatibility.',
+                'AbortError': 'Screen selection was cancelled.'
+            };
+            return solutions[errorName] || 'Unknown error. Check browser console.';
+        }
+
+        // Test 4: WebRTC Connection
+        document.getElementById('test-webrtc').onclick = async () => {
+            const status = document.getElementById('webrtc-status');
+            status.innerHTML = '<div class="status info">Testing WebRTC connection...</div>';
+            log('Starting WebRTC connection test...', 'info');
+
+            try {
+                // Create peer connection
+                const pc = new RTCPeerConnection({
+                    iceServers: [
+                        { urls: 'stun:stun.l.google.com:19302' },
+                        { urls: 'stun:stun1.l.google.com:19302' }
+                    ]
+                });
+
+                log('RTCPeerConnection created', 'success');
+
+                // Monitor connection state
+                pc.oniceconnectionstatechange = () => {
+                    log(`ICE connection state: ${pc.iceConnectionState}`, 'info');
+                };
+
+                pc.onconnectionstatechange = () => {
+                    log(`Connection state: ${pc.connectionState}`, 'info');
+                };
+
+                // Gather ICE candidates
+                const candidates = [];
+                pc.onicecandidate = (event) => {
+                    if (event.candidate) {
+                        candidates.push(event.candidate);
+                        log(`ICE candidate gathered: ${event.candidate.type}`, 'info');
+                    } else {
+                        log(`ICE gathering complete. Found ${candidates.length} candidates`, 'success');
+                        
+                        if (candidates.length > 0) {
+                            status.innerHTML = `
+                                <div class="status success">
+                                    ✓ WebRTC is working!<br>
+                                    Found ${candidates.length} ICE candidates<br>
+                                    Network appears to support WebRTC
+                                </div>
+                            `;
+                        } else {
+                            status.innerHTML = `
+                                <div class="status warning">
+                                    ⚠ No ICE candidates found<br>
+                                    Your network might be blocking WebRTC<br>
+                                    Check firewall settings
+                                </div>
+                            `;
+                        }
+                    }
+                };
+
+                // Create offer to trigger ICE gathering
+                const offer = await pc.createOffer();
+                await pc.setLocalDescription(offer);
+                log('Created WebRTC offer', 'success');
+
+            } catch (err) {
+                log(`WebRTC test failed: ${err.message}`, 'error');
+                status.innerHTML = `
+                    <div class="status error">
+                        <strong>WebRTC Error:</strong> ${err.message}
+                    </div>
+                `;
+            }
+        };
+
+        // Run tests on load
+        window.onload = () => {
+            log('=== Screen Sharing Diagnostic Started ===', 'info');
+            testBrowserSupport();
+            testHTTPS();
+        };
+    </script>
+</body>
+</html>

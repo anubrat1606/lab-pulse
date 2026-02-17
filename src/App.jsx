@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
-import { db, ref, get, child, set, leaveSeat } from './firebase';
+import { db, ref, get, child, set, leaveSeat, removeActiveSession, subscribeToUserSession, updateSessionActivity } from './firebase';
 import HomePage from './components/HomePage';
 import FacultyDashboard from './components/FacultyDashboard';
 import FacultyProfile from './components/FacultyProfile';
@@ -46,6 +46,34 @@ function AppContent() {
     }
   }, [user]);
 
+  // Monitor session - logout if session is removed from another tab
+  useEffect(() => {
+    if (!user || !user.sessionToken) return;
+    
+    const userId = user.type === 'faculty' ? user.id : user.sapId;
+    const userSessionToken = user.sessionToken;
+    
+    // Update activity every 2 minutes to keep session alive
+    const activityInterval = setInterval(() => {
+      updateSessionActivity(userId);
+    }, 120000); // 2 minutes
+    
+    // Monitor session changes
+    const unsubscribe = subscribeToUserSession(userId, (sessionData) => {
+      // If session doesn't exist or token doesn't match, logout
+      if (!sessionData || sessionData.sessionToken !== userSessionToken) {
+        clearInterval(activityInterval);
+        alert('You have been logged out because this account was accessed from another device/tab.');
+        handleLogout();
+      }
+    });
+    
+    return () => {
+      clearInterval(activityInterval);
+      unsubscribe();
+    };
+  }, [user]);
+
   // Initialize default faculty on first load
   useEffect(() => {
     const initFaculty = async () => {
@@ -57,39 +85,93 @@ function AppContent() {
             password: '123456',
             name: 'Faculty Admin',
             email: 'admin@nmims.edu',
-            department: 'Computer Engineering'
+            department: 'STME (School of Technology Management and Engineering)'
           },
           {
             id: '6304857',
             password: '123456',
             name: 'Dr. Priya Sharma',
             email: 'priya.sharma@nmims.edu',
-            department: 'Computer Engineering'
+            department: 'STME (School of Technology Management and Engineering)'
           },
           {
             id: '6304858',
             password: '123456',
             name: 'Prof. Rahul Kumar',
             email: 'rahul.kumar@nmims.edu',
-            department: 'Computer Science & DS'
+            department: 'STME (School of Technology Management and Engineering)'
+          },
+          {
+            id: '40004803',
+            password: '123456',
+            name: 'Faculty 40004803',
+            email: '40004803@nmims.edu',
+            department: 'STME (School of Technology Management and Engineering)'
           }
         ];
 
         for (const faculty of facultyMembers) {
-          const snapshot = await get(child(ref(db), `faculty/${faculty.id}`));
-          if (!snapshot.exists()) {
-            await set(ref(db, `faculty/${faculty.id}`), {
-              ...faculty,
-              createdAt: Date.now()
-            });
-            console.log(`Created faculty: ${faculty.name}`);
-          }
+          // Always update/create faculty to ensure latest data
+          await set(ref(db, `faculty/${faculty.id}`), {
+            ...faculty,
+            createdAt: Date.now()
+          });
+          console.log(`Created/Updated faculty: ${faculty.name}`);
         }
       } catch (err) {
         console.log('Firebase init:', err.message);
       }
     };
     initFaculty();
+  }, []);
+
+  // Start monitoring services
+  useEffect(() => {
+    let timeoutMonitorId;
+    let healthMonitorId;
+    let cleanupIntervalId;
+    
+    const startMonitoring = async () => {
+      try {
+        const { startSessionTimeoutMonitor, startHealthMonitor } = await import('./firebase');
+        const { cleanupExpiredSubmissions } = await import('./firebase');
+        
+        // Start session timeout monitor (checks every 60 seconds)
+        timeoutMonitorId = startSessionTimeoutMonitor();
+        console.log('Session timeout monitor started');
+        
+        // Start health monitor (checks every 6 hours)
+        healthMonitorId = startHealthMonitor();
+        console.log('Health monitor started');
+        
+        // Start submission cleanup service (runs every hour)
+        cleanupIntervalId = setInterval(async () => {
+          try {
+            const { get, ref } = await import('./firebase');
+            const sessionsSnapshot = await get(ref(db, 'sessions'));
+            if (sessionsSnapshot.exists()) {
+              const sessions = sessionsSnapshot.val();
+              for (const sessionId of Object.keys(sessions)) {
+                await cleanupExpiredSubmissions(sessionId);
+              }
+            }
+          } catch (err) {
+            console.error('Error in submission cleanup:', err);
+          }
+        }, 60 * 60 * 1000); // 1 hour
+        console.log('Submission cleanup service started');
+      } catch (err) {
+        console.error('Error starting monitoring services:', err);
+      }
+    };
+    
+    startMonitoring();
+    
+    return () => {
+      if (timeoutMonitorId) clearInterval(timeoutMonitorId);
+      if (healthMonitorId) clearInterval(healthMonitorId);
+      if (cleanupIntervalId) clearInterval(cleanupIntervalId);
+    };
   }, []);
 
   // Security: Clear session data if URL is accessed directly (not from navigation)
@@ -110,23 +192,39 @@ function AppContent() {
   };
 
   const handleLogout = async () => {
-    // Get current seat info before clearing session
-    const currentSeat = sessionStorage.getItem('labpulse_current_seat');
-    const currentSessionId = sessionStorage.getItem('labpulse_current_session');
-    
-    // Clean up seat if student is in a session
-    if (user?.type === 'student' && currentSeat && currentSessionId) {
-      try {
-        await leaveSeat(currentSessionId, currentSeat);
-      } catch (err) {
-        console.error('Error cleaning up seat on logout:', err);
+    try {
+      // Get current seat info before clearing session
+      const currentSeat = sessionStorage.getItem('labpulse_current_seat');
+      const currentSessionId = sessionStorage.getItem('labpulse_current_session');
+      
+      // Clean up seat if student is in a session
+      if (user?.type === 'student' && currentSeat && currentSessionId) {
+        try {
+          await leaveSeat(currentSessionId, currentSeat);
+          console.log('Seat cleaned up successfully');
+        } catch (err) {
+          console.error('Error cleaning up seat on logout:', err);
+        }
       }
+      
+      // Remove active session from Firebase - MUST complete before allowing re-login
+      if (user) {
+        const userId = user.type === 'faculty' ? user.id : user.sapId;
+        await removeActiveSession(userId);
+        console.log('Active session removed');
+      }
+      
+      // Clear all session data
+      sessionStorage.clear();
+      setUser(null);
+      navigate('/', { replace: true });
+    } catch (err) {
+      console.error('Error during logout:', err);
+      // Force logout even if there's an error
+      sessionStorage.clear();
+      setUser(null);
+      navigate('/', { replace: true });
     }
-    
-    // Clear all session data
-    sessionStorage.clear();
-    setUser(null);
-    navigate('/', { replace: true });
   };
 
   return (
@@ -148,7 +246,7 @@ function AppContent() {
         path="/faculty/*"
         element={
           <ProtectedRoute user={user} requiredType="faculty">
-            <FacultyApp user={user} onLogout={handleLogout} />
+            <FacultyApp user={user} setUser={setUser} onLogout={handleLogout} />
           </ProtectedRoute>
         }
       />
@@ -158,7 +256,7 @@ function AppContent() {
         path="/student/*"
         element={
           <ProtectedRoute user={user} requiredType="student">
-            <StudentApp user={user} onLogout={handleLogout} />
+            <StudentApp user={user} setUser={setUser} onLogout={handleLogout} />
           </ProtectedRoute>
         }
       />
@@ -170,7 +268,7 @@ function AppContent() {
 }
 
 // Faculty App Component
-function FacultyApp({ user, onLogout }) {
+function FacultyApp({ user, setUser, onLogout }) {
   const navigate = useNavigate();
   const [view, setView] = useState('dashboard');
   const [currentSession, setCurrentSession] = useState(null);
@@ -210,8 +308,9 @@ function FacultyApp({ user, onLogout }) {
             user={user}
             onBack={() => setView('dashboard')}
             onUpdate={(updatedUser) => {
-              // Update user in parent component
-              onLogout(); // Force re-login with updated data
+              // Update user state without logging out
+              setUser(updatedUser);
+              setView('dashboard');
             }}
           />
         )}
@@ -273,7 +372,7 @@ function FacultyApp({ user, onLogout }) {
 }
 
 // Student App Component
-function StudentApp({ user, onLogout }) {
+function StudentApp({ user, setUser, onLogout }) {
   const navigate = useNavigate();
   const [view, setView] = useState('dashboard');
   const [currentSession, setCurrentSession] = useState(null);
@@ -298,49 +397,6 @@ function StudentApp({ user, onLogout }) {
       }
     };
   }, [currentSession, currentSeat]);
-
-  // Enhanced cleanup on browser close with Navigator.sendBeacon for reliability
-  useEffect(() => {
-    const handleBeforeUnload = (e) => {
-      if (currentSession && currentSeat) {
-        // Use sendBeacon for more reliable cleanup on page unload
-        const cleanupData = JSON.stringify({
-          sessionId: currentSession.sessionId,
-          seatNumber: currentSeat,
-          studentId: user.sapId
-        });
-        
-        // Store in sessionStorage as backup
-        sessionStorage.setItem('labpulse_cleanup_needed', cleanupData);
-        
-        // Try synchronous cleanup (may not complete)
-        try {
-          leaveSeat(currentSession.sessionId, currentSeat);
-        } catch (err) {
-          console.error('Error cleaning up seat:', err);
-        }
-      }
-    };
-
-    window.addEventListener('beforeunload', handleBeforeUnload);
-    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-  }, [currentSession, currentSeat, user.sapId]);
-
-  // Check for cleanup needed on mount (from previous session that didn't clean up)
-  useEffect(() => {
-    const cleanupNeeded = sessionStorage.getItem('labpulse_cleanup_needed');
-    if (cleanupNeeded) {
-      try {
-        const { sessionId, seatNumber } = JSON.parse(cleanupNeeded);
-        leaveSeat(sessionId, seatNumber).then(() => {
-          sessionStorage.removeItem('labpulse_cleanup_needed');
-        });
-      } catch (err) {
-        console.error('Error processing cleanup:', err);
-        sessionStorage.removeItem('labpulse_cleanup_needed');
-      }
-    }
-  }, []);
 
   const handleLeave = async () => {
     if (currentSession && currentSeat) {
@@ -386,8 +442,9 @@ function StudentApp({ user, onLogout }) {
             user={user}
             onBack={() => setView('dashboard')}
             onUpdate={(updatedUser) => {
-              // Update user in parent component
-              onLogout(); // Force re-login with updated data
+              // Update user state without logging out
+              setUser(updatedUser);
+              setView('dashboard');
             }}
           />
         )}

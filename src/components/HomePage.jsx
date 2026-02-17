@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { db, ref, get, child, set } from '../firebase';
+import { db, ref, get, child, set, checkActiveSession, createActiveSession } from '../firebase';
 import nmimsLogo from '../assets/nmims2.jpg';
 
 const HomePage = ({ onLogin }) => {
@@ -39,7 +39,17 @@ const HomePage = ({ onLogin }) => {
       if (snapshot.exists()) {
         const faculty = snapshot.val();
         if (faculty.password === formData.password) {
-          onLogin({ type: 'faculty', ...faculty });
+          // Check if user already has an active session (auto-cleans stale sessions)
+          const activeSession = await checkActiveSession(formData.id);
+          if (activeSession) {
+            setError('This account is already logged in. If you recently closed the app, please wait 5 minutes or contact admin.');
+            setLoading(false);
+            return;
+          }
+          
+          // Create new session
+          const sessionToken = await createActiveSession(formData.id, 'faculty');
+          onLogin({ type: 'faculty', ...faculty, sessionToken });
         } else {
           setError('Invalid password');
         }
@@ -63,7 +73,17 @@ const HomePage = ({ onLogin }) => {
       if (snapshot.exists()) {
         const student = snapshot.val();
         if (student.password === formData.password) {
-          onLogin({ type: 'student', ...student });
+          // Check if user already has an active session (auto-cleans stale sessions)
+          const activeSession = await checkActiveSession(formData.id);
+          if (activeSession) {
+            setError('This account is already logged in. If you recently closed the app, please wait 5 minutes or contact admin.');
+            setLoading(false);
+            return;
+          }
+          
+          // Create new session
+          const sessionToken = await createActiveSession(formData.id, 'student');
+          onLogin({ type: 'student', ...student, sessionToken });
         } else {
           setError('Invalid password');
         }
@@ -123,13 +143,13 @@ const HomePage = ({ onLogin }) => {
   };
 
   return (
-    <div style={styles.container}>
-      <div style={styles.leftPanel}>
+    <div style={styles.container} className="home-container">
+      <div style={styles.leftPanel} className="home-left-panel">
         <div style={styles.brandSection}>
           <div style={styles.nmimsLogoContainer}>
-            <img src={nmimsLogo} alt="NMIMS Logo" style={styles.nmimsLogo} />
+            <img src={nmimsLogo} alt="NMIMS Logo" style={styles.nmimsLogo} className="home-nmims-logo" />
           </div>
-          <h1 style={styles.brandTitle}>
+          <h1 style={styles.brandTitle} className="home-brand-title">
             <span style={{ color: 'white' }}>LAB</span>PULSE
           </h1>
           <p style={styles.brandTagline}>Real-Time Lab Progress Monitoring</p>
@@ -150,12 +170,12 @@ const HomePage = ({ onLogin }) => {
         </div>
       </div>
 
-      <div style={styles.rightPanel}>
-        <div style={styles.formCard}>
+      <div style={styles.rightPanel} className="home-right-panel">
+        <div style={styles.formCard} className="home-form-card">
           {mode === 'select' && (
             <div style={styles.formContent}>
-              <h2 style={styles.formTitle}>Welcome Back</h2>
-              <p style={styles.formSubtitle}>Select your role to continue</p>
+              <h2 style={styles.formTitle} className="home-form-title">Welcome Back</h2>
+              <p style={styles.formSubtitle} className="home-form-subtitle">Select your role to continue</p>
               
               <div style={styles.roleButtons}>
                 <button 
@@ -182,8 +202,8 @@ const HomePage = ({ onLogin }) => {
 
           {mode === 'faculty' && (
             <form onSubmit={handleFacultyLogin} style={styles.formContent}>
-              <h2 style={styles.formTitle}>Faculty Login</h2>
-              <p style={styles.formSubtitle}>Enter your credentials to access the dashboard</p>
+              <h2 style={styles.formTitle} className="home-form-title">Faculty Login</h2>
+              <p style={styles.formSubtitle} className="home-form-subtitle">Enter your credentials to access the dashboard</p>
               
               <div className="form-group">
                 <label className="form-label">Faculty ID</label>
@@ -225,8 +245,8 @@ const HomePage = ({ onLogin }) => {
 
           {mode === 'student' && (
             <form onSubmit={handleStudentLogin} style={styles.formContent}>
-              <h2 style={styles.formTitle}>Student Login</h2>
-              <p style={styles.formSubtitle}>Access your lab sessions</p>
+              <h2 style={styles.formTitle} className="home-form-title">Student Login</h2>
+              <p style={styles.formSubtitle} className="home-form-subtitle">Access your lab sessions</p>
               
               <div className="form-group">
                 <label className="form-label">SAP ID</label>
@@ -272,8 +292,8 @@ const HomePage = ({ onLogin }) => {
 
           {mode === 'register' && (
             <form onSubmit={handleRegister} style={styles.formContent}>
-              <h2 style={styles.formTitle}>Student Registration</h2>
-              <p style={styles.formSubtitle}>Create your account to get started</p>
+              <h2 style={styles.formTitle} className="home-form-title">Student Registration</h2>
+              <p style={styles.formSubtitle} className="home-form-subtitle">Create your account to get started</p>
               
               <div className="form-group">
                 <label className="form-label">Full Name</label>
@@ -288,7 +308,7 @@ const HomePage = ({ onLogin }) => {
                 />
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }} className="home-form-grid">
                 <div className="form-group">
                   <label className="form-label">Year</label>
                   <select name="year" value={formData.year} onChange={handleChange} className="form-select" required>
